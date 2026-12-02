@@ -16,7 +16,7 @@ User-facing changes for each release. Full notes with download links are on the
 ### Fixed
 - ID cards: the merged sheet follows edits to its sides. It shows as updating while a side renders, rebuilds after a side is deleted, repairs itself when a refresh was interrupted, and a saved group split can no longer cut a card's sheet away from its sides.
 - ID cards: a crop that is not card-shaped keeps its proportions in the sheet instead of being stretched.
-- Images to PDF: photos with a rotation stored in EXIF come out upright. (No test yet for all eight orientations.)
+- Images to PDF: photos with a rotation stored in EXIF come out upright. 
 - Sharing two pages with the same name no longer overwrites the first share.
 - Editing PDF metadata no longer leaves the old title and author in the XMP data.
 - Export stops with the page number when a page failed to render, instead of exporting old pixels.

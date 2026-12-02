@@ -225,6 +225,24 @@ class PdfToolsTest {
     }
 
     @Test
+    fun jpegWithExifOrientationBecomesAnUprightPage() = runBlocking {
+        // Stored 200 x 100; orientations 5 to 8 swap the axes, so the upright photo is 100 x 200 (portrait).
+        for (orientation in 1..8) {
+            val jpeg = image("exif-$orientation.jpg", 200, 100, Bitmap.CompressFormat.JPEG)
+            android.media.ExifInterface(jpeg.path).apply {
+                setAttribute(android.media.ExifInterface.TAG_ORIENTATION, orientation.toString())
+                saveAttributes()
+            }
+            val result = ImagesToPdf.convert(listOf(jpeg), PageSizeOption.A4, QualityPreset.HIGH, output("exif-$orientation.pdf"))
+            PDDocument.load(result.output).use { doc ->
+                val box = doc.getPage(0).mediaBox
+                val portrait = orientation >= 5
+                assertEquals("orientation $orientation", portrait, box.height > box.width)
+            }
+        }
+    }
+
+    @Test
     fun compressionShrinksScansAndCopiesVectorDocuments() = runBlocking {
         val scan = fixture("image-only-scan")
         val result = PdfCompress.compress(scan, QualityPreset.SMALL, output("scan.pdf"))

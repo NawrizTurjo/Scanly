@@ -18,7 +18,7 @@ A row says only what was done; nothing here is claimed for a real camera or real
 | Reader: password-protected PDF | Emulator | Unlock dialog; wrong password stays open with an error; right password opens the PDF |
 | Reader: scrubber, lock tap, search empty state | Unit/compile only | Not exercised by hand |
 | Export: dismissal while running, stale-pixel refusal | Unit (stale refusal); sheet dismissal not exercised | Partial |
-| Images to PDF with EXIF orientation 2 to 8 | Not tested | Fix merged without the planned eight-orientation test. **Needs an eight-orientation check** |
+| Images to PDF with EXIF orientation 1 to 8 | Unit (Robolectric): page orientation (portrait vs landscape) per orientation | Passes. Pixel content of the mirrored cases not compared |
 | PDF metadata and XMP | Unit | Info edit drops the stale XMP packet |
 | Single-page share isolation | Unit | Two shares with the same name keep their own bytes |
 | Auto-capture after a short outline loss | Unit (state machine) | A nearly identical next sheet is captured; a sheet that stays in view is captured once. Needs phone |
