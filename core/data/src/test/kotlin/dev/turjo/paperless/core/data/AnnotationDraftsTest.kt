@@ -40,21 +40,27 @@ class AnnotationDraftsTest {
     @Test
     fun marksComeBackExactlyAsStored() {
         drafts.save("tab1", marks)
-        assertEquals(marks, drafts.load("tab1"))
+        assertEquals(marks, drafts.load("tab1", key))
     }
 
     @Test
     fun savingNothingRemovesTheDraft() {
         drafts.save("tab1", marks)
         drafts.save("tab1", emptyList())
-        assertNull(drafts.load("tab1"))
+        assertNull(drafts.load("tab1", key))
+    }
+
+    @Test
+    fun aDraftDoesNotLoadOnADifferentPdf() {
+        drafts.save("tab1", marks)
+        assertNull(drafts.load("tab1", PdfKey("other")))
     }
 
     @Test
     fun aDamagedDraftIsDroppedInsteadOfCrashing() {
         drafts.save("tab1", marks)
         File(context.filesDir, "reader/drafts/tab1.json").writeText("{not json")
-        assertNull(drafts.load("tab1"))
+        assertNull(drafts.load("tab1", key))
         assertFalse(File(context.filesDir, "reader/drafts/tab1.json").exists())
     }
 

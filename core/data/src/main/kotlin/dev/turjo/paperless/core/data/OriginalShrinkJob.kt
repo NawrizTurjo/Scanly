@@ -89,6 +89,9 @@ class OriginalShrinkJob internal constructor(
         val temp = File.createTempFile("shrink-version-", ".jpg", original.parentFile)
         try {
             if (!encodeSmaller(original, temp, longSide, width, height)) return 0
+            // The row will point at this file; its bytes and directory entry must be on disk first.
+            java.io.RandomAccessFile(temp, "rw").use { it.fd.sync() }
+            syncDirectory(temp.parentFile)
             val saved = oldBytes - temp.length()
             if (saved <= 0) return 0
             return withContext(NonCancellable) {
@@ -194,5 +197,14 @@ class OriginalShrinkWorker(context: Context, params: WorkerParameters) : Corouti
         } catch (_: IOException) {
             Result.retry()
         }
+    }
+}
+
+/** Best effort: flushes a directory entry so a new file survives a power cut. Not every filesystem allows it. */
+private fun syncDirectory(directory: File?) {
+    if (directory == null) return
+    try {
+        java.nio.channels.FileChannel.open(directory.toPath(), java.nio.file.StandardOpenOption.READ).use { it.force(true) }
+    } catch (_: Exception) {
     }
 }

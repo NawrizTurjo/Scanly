@@ -106,7 +106,11 @@ class RoomReaderRepository internal constructor(
                 val input = context.contentResolver.openInputStream(uri)
                     ?: throw FileNotFoundException("Cannot read external PDF")
                 input.use { source -> temp.outputStream().use { source.copyTo(it) } }
-                Files.move(temp.toPath(), target.toPath(), REPLACE_EXISTING)
+                // A provider can serve an empty or cut-off file; that must not replace the copy we already hold.
+                val usable = temp.length() > 0 && temp.inputStream().use { stream ->
+                    ByteArray(5).also { stream.read(it) }.decodeToString() == "%PDF-"
+                }
+                if (usable || !target.isFile) Files.move(temp.toPath(), target.toPath(), REPLACE_EXISTING)
             } finally {
                 temp.delete()
             }

@@ -3,6 +3,7 @@ package dev.turjo.paperless.core.data
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.turjo.paperless.core.model.Annotation
+import dev.turjo.paperless.core.model.PdfKey
 import java.io.File
 import java.io.FileOutputStream
 import javax.inject.Inject
@@ -42,14 +43,17 @@ class AnnotationDrafts @Inject constructor(@ApplicationContext private val conte
         }
     }
 
-    /** The stored marks, or null when there is no readable draft. A damaged draft is dropped. */
-    fun load(tabId: String): List<Annotation>? {
+    /**
+     * The stored marks for [key], or null when there is no readable draft for that PDF. A damaged draft is dropped.
+     * A tab that was pointed at another PDF keeps its id, so a draft drawn on the old PDF must not load on the new one.
+     */
+    fun load(tabId: String, key: PdfKey): List<Annotation>? {
         val source = file(tabId)
         if (!source.isFile) return null
         return try {
             val rows = JSONObject(source.readText()).getJSONArray("marks")
             List(rows.length()) { AnnotationPayload.decode(rows.getJSONObject(it).readAnnotation()) }
-                .takeIf { it.isNotEmpty() }
+                .takeIf { marks -> marks.isNotEmpty() && marks.all { it.pdfKey == key } }
         } catch (_: Exception) {
             source.delete()
             null

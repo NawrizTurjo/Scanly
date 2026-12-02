@@ -161,9 +161,10 @@ class BackupService internal constructor(
             "Document changed during backup: ${document.title}"
         }
         val documentAnnotations = annotations.all("doc:${document.id}")
-        backUpSignatures(directory, pages, documentAnnotations)
+        val includedSignatures = backUpSignatures(directory, pages, documentAnnotations)
         result.put(latest.backupJson()
             .put("assets", assets.put("originals", originalAssets).put("processed", processedAssets))
+            .put("signatureImages", JSONArray(includedSignatures))
             .put("folderDirectory", folderName)
             .put("documentDirectory", title)
             .put("pages", JSONArray(pages.map { page ->
@@ -178,7 +179,7 @@ class BackupService internal constructor(
      * Signatures are part of the document: the placements on each scanned page, the reader's signature marks and the
      * images they point at. They go in a "sig" folder beside the pages so a restore can put them back.
      */
-    private suspend fun backUpSignatures(directory: BackupTree, pages: List<PageEntity>, marks: List<AnnotationEntity>) {
+    private suspend fun backUpSignatures(directory: BackupTree, pages: List<PageEntity>, marks: List<AnnotationEntity>): List<String> {
         val ids = linkedSetOf<String>()
         var folder: BackupTree? = null
         fun sig() = folder ?: directory.directory("sig").also { folder = it }
@@ -192,10 +193,15 @@ class BackupService internal constructor(
         for (mark in marks.filter { it.type == AnnotationType.SIGNATURE.name }) {
             JSONObject(mark.payloadJson).optJSONObject("signature")?.optString("id")?.takeIf { it.isNotEmpty() }?.let(ids::add)
         }
+        val included = mutableListOf<String>()
         for (id in ids) {
             val image = placedSignatureFile(context, id)
-            if (image.isFile) sig().copyIn("$id.png", "image/png", image)
+            if (image.isFile) {
+                sig().copyIn("$id.png", "image/png", image)
+                included += id
+            }
         }
+        return included
     }
 
     internal suspend fun restore(tree: BackupTree, progress: (Float) -> Unit): BackupResult =
@@ -261,34 +267,61 @@ class BackupService internal constructor(
             BackupResult("", restoredCount, skipped, outcomes)
         }
 
-    /** Puts placements back beside the new page ids and the signature images where the renderer looks for them. */
-    private suspend fun restoreSignatures(sig: BackupTree?, pages: List<PageEntity>, ids: Map<String, String>) {
-        if (sig == null) return
+    /**
+     * Puts placements back beside the new page ids and the signature images where the renderer looks for them.
+     * Every image the backup lists must be present and decode; an image already in place is reused only if it decodes.
+     */
+    private suspend fun restoreSignatures(
+        sig: BackupTree?,
+        pages: List<PageEntity>,
+        ids: Map<String, String>,
+        marks: List<AnnotationEntity>,
+        required: Set<String>,
+    ) {
+        if (sig == null) {
+            require(required.isEmpty()) { "Signature images are missing from the backup" }
+            return
+        }
+        val wanted = linkedSetOf<String>()
         for ((index, page) in pages.withIndex()) {
             val source = sig.child("page-${index + 1}.json") ?: continue
             val target = files.signaturePlacements(ids.getValue(page.id))
             target.parentFile?.mkdirs()
             source.copyOut(target)
-            for (placement in target.readSignatures()) {
-                val image = placedSignatureFile(context, placement.signatureId)
-                if (image.isFile) continue
-                val stored = sig.child("${placement.signatureId}.png") ?: continue
+            val placements = try { target.readSignatures() } catch (error: Exception) {
+                throw IllegalStateException("Signature placements are damaged", error)
+            }
+            wanted += placements.map { it.signatureId }
+        }
+        for (mark in marks.filter { it.type == AnnotationType.SIGNATURE.name }) {
+            JSONObject(mark.payloadJson).optJSONObject("signature")?.optString("id")?.takeIf { it.isNotEmpty() }
+                ?.let(wanted::add)
+        }
+        for (id in wanted + required) {
+            val image = placedSignatureFile(context, id)
+            if (image.isFile && decodes(image)) continue
+            val stored = sig.child("$id.png")
+            if (stored == null) {
+                require(id !in required) { "A signature image is missing from the backup" }
+                continue
+            }
+            val staged = File(context.cacheDir, "signature-${UUID.randomUUID()}.png")
+            try {
+                staged.parentFile?.mkdirs()
+                stored.copyOut(staged)
+                require(decodes(staged)) { "A signature image is damaged" }
                 image.parentFile?.mkdirs()
-                stored.copyOut(image)
+                staged.copyTo(image, overwrite = true)
+            } finally {
+                staged.delete()
             }
         }
     }
 
-    private suspend fun restoreMarkImages(sig: BackupTree?, marks: List<AnnotationEntity>) {
-        if (sig == null) return
-        for (mark in marks.filter { it.type == AnnotationType.SIGNATURE.name }) {
-            val id = JSONObject(mark.payloadJson).optJSONObject("signature")?.optString("id")?.takeIf { it.isNotEmpty() } ?: continue
-            val image = placedSignatureFile(context, id)
-            if (image.isFile) continue
-            val stored = sig.child("$id.png") ?: continue
-            image.parentFile?.mkdirs()
-            stored.copyOut(image)
-        }
+    private fun decodes(file: File): Boolean {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, bounds)
+        return bounds.outWidth > 0 && bounds.outHeight > 0
     }
 
     private data class BackupDocument(
@@ -298,6 +331,7 @@ class BackupService internal constructor(
         val pages: List<PageEntity>,
         val annotations: List<AnnotationEntity>,
         val assets: JSONObject?,
+        val signatureImages: Set<String> = emptySet(),
     )
 
     private fun readBackupDocument(json: JSONObject): BackupDocument {
@@ -310,6 +344,7 @@ class BackupService internal constructor(
         return BackupDocument(
             document, json.getString("folderDirectory").checkedName(),
             json.getString("documentDirectory").checkedName(), pages, annotations, json.optJSONObject("assets"),
+            json.optJSONArray("signatureImages")?.let { list -> List(list.length(), list::getString).toSet() }.orEmpty(),
         )
     }
 
@@ -352,10 +387,10 @@ class BackupService internal constructor(
                 )
             }
             archive.parentFile?.mkdirs()
-            stagedArchive.copyTo(archive)
+            // A retry after a killed restore finds the archive it left behind; the document row is what claims it.
             archiveCreated = true
-            restoreSignatures(directory.child("sig"), item.pages, ids)
-            restoreMarkImages(directory.child("sig"), item.annotations)
+            stagedArchive.copyTo(archive, overwrite = true)
+            restoreSignatures(directory.child("sig"), item.pages, ids, item.annotations, item.signatureImages)
             currentCoroutineContext().ensureActive()
             withContext(NonCancellable) {
                 database.withTransaction {

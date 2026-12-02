@@ -53,6 +53,7 @@ unless a finding below names them. Two defects came out of it:
 | Annotate bar, Sign routes | Emulator | Sign visible without scrolling; opens the pad or picker; reader menu entry; page viewer Sign opens the editor on the Sign tab |
 | Tools picker | Emulator | Opens with the tool; back returns to Home when the tool started there |
 | Smoke suite | Emulator, `scripts/e2e/smoke.py` | Six scenarios pass |
+| Independent review of the data-integrity code (Codex, static) | Eight findings, none dismissed | Recovery never overwrites a newer valid file and keeps the edit until it is saved; restored archives and signature images are validated and replaceable on retry; the shrunk original is synced before the row points at it; drafts load only for the PDF they were drawn on; a bad provider read cannot replace a good managed copy; recovery finishes before tabs open. Unit tests for the recovery and signature cases |
 | Share and Duplicate guards, Settings IME padding, Review Export button, Files layout memory | Compile and unit gate only | Not exercised by hand |
 
 ## Not tested at all in this cycle

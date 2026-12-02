@@ -121,20 +121,16 @@ class ReaderViewModel @Inject constructor(
                     }
             }
         }
-        // A save that a killed process cut short is finished before anything else opens the file.
-        saves?.let { service ->
-            viewModelScope.launch {
-                val restored = try { service.recoverInterrupted() } catch (_: Exception) { 0 }
-                if (restored > 0) state.value = state.value.copy(notice = ReaderError.RECOVERED)
-            }
-        }
         viewModelScope.launch {
+            // A save that a killed process cut short is finished before any tab opens the file.
+            val restored = saves?.let { service -> try { service.recoverInterrupted() } catch (_: Exception) { 0 } } ?: 0
             val (tabs, activeId) = attempt(ReaderError.OPEN) {
                 combine(repository.observeTabs(), repository.observeActiveTabId(), ::Pair).first()
             } ?: (emptyList<TabState>() to null)
             val selected = tabs.firstOrNull { it.tabId == activeId }?.tabId ?: tabs.firstOrNull()?.tabId
             savedTabs = tabs to activeId
             select(tabs, selected, restoring = false)
+            if (restored > 0) state.value = state.value.copy(notice = ReaderError.RECOVERED)
         }
         viewModelScope.launch {
             attempt(ReaderError.OPEN) {
@@ -379,7 +375,7 @@ class ReaderViewModel @Inject constructor(
                     val layer = annotationLayers[id]
                     if (layer == null) {
                         val draft = withContext(Dispatchers.IO) {
-                            try { annotationDrafts?.load(id) } catch (_: Exception) { null }
+                            try { annotationDrafts?.load(id, key) } catch (_: Exception) { null }
                         }
                         if (draft != null && draft != saved) {
                             annotationLayers[id] = AnnotationLayer(saved, marks = draft, editing = true)

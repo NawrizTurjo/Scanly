@@ -41,13 +41,20 @@ interface PdfSaveService {
 }
 
 @Singleton
-class SafPdfSaveService @Inject constructor(
-    @ApplicationContext private val context: Context,
+class SafPdfSaveService internal constructor(
+    private val context: Context,
     private val repository: RoomReaderRepository,
     private val sessions: AndroidPdfSessionManager,
+    private val publish: suspend (File, String) -> Uri,
 ) : PdfSaveService {
+    @Inject
+    constructor(
+        @ApplicationContext context: Context,
+        repository: RoomReaderRepository,
+        sessions: AndroidPdfSessionManager,
+    ) : this(context, repository, sessions, { file, name -> MediaStoreSaver(context).savePdf(file, name) })
+
     private val resolver = context.contentResolver
-    private val saver = MediaStoreSaver(context)
     private val overwriteLock = Mutex()
 
     private val recoveryDir get() = File(context.filesDir, "reader/recovery")
@@ -155,6 +162,8 @@ class SafPdfSaveService @Inject constructor(
                     val original = File(record.backup)
                     val edit = File(record.edit)
                     val uri = Uri.parse(record.uri)
+                    val title = record.title.substringBeforeLast('.').ifBlank { "Document" }
+                        .replace(Regex("""[/\\\p{Cntrl}]"""), "_")
                     if (!original.isFile) {
                         // Nothing to restore from; do not keep a note that can never be acted on.
                         note.delete()
@@ -162,26 +171,66 @@ class SafPdfSaveService @Inject constructor(
                         continue
                     }
                     val current = try { resolver.openInputStream(uri)?.use(::sha256) } catch (_: Exception) { null }
-                    if (current == record.editSha || current == record.originalSha) {
-                        // The write either finished or never started: the target is whole.
-                        original.delete(); edit.delete(); note.delete()
-                        continue
+                    when {
+                        current == record.editSha -> {
+                            // The write finished: the target holds the edit.
+                            original.delete(); edit.delete(); note.delete()
+                        }
+                        current == record.originalSha || isInterruptedWrite(uri, edit) -> {
+                            // The original is already back, or the target is what an interrupted write leaves behind.
+                            if (current != record.originalSha) {
+                                putBack(uri, original, record.originalSha)
+                                restored++
+                            }
+                            // The edit is not in the target, so keep it where the user can find it. Only a
+                            // successful export lets the edit and the notes go; otherwise the next start retries.
+                            if (edit.isFile) {
+                                publish(edit, "$title (recovered edit).pdf")
+                                edit.delete()
+                            }
+                            original.delete(); note.delete()
+                        }
+                        current == null -> Unit // Cannot read the target right now; try again next start.
+                        else -> {
+                            // The target holds something else that is valid: someone changed the file after the
+                            // interrupted save. Leave it alone and keep the original as a separate file.
+                            publish(original, "$title (original before an interrupted save).pdf")
+                            if (edit.isFile) publish(edit, "$title (recovered edit).pdf")
+                            original.delete(); edit.delete(); note.delete()
+                        }
                     }
-                    putBack(uri, original, record.originalSha)
-                    // The edit is not in the target any more, so keep it where the user can find it.
-                    if (edit.isFile) {
-                        val title = record.title.substringBeforeLast('.').ifBlank { "Document" }
-                            .replace(Regex("""[/\\\p{Cntrl}]"""), "_")
-                        try { saver.savePdf(edit, "$title (recovered edit).pdf") } catch (_: Exception) { }
-                        edit.delete()
-                    }
-                    original.delete(); note.delete()
-                    restored++
                 } catch (_: Exception) {
-                    // Keep the note and the backup; the next start tries again.
+                    // Keep the notes and the files; the next start tries again.
                 }
             }
             restored
+        }
+    }
+
+    /** An empty target, or one holding only the start of the edit, is what a write cut short leaves behind. */
+    private fun isInterruptedWrite(uri: Uri, edit: File): Boolean {
+        if (!edit.isFile) return false
+        return try {
+            val target = resolver.openInputStream(uri) ?: return false
+            target.use { current -> edit.inputStream().use { expected -> startsWith(current, expected) } }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun startsWith(current: InputStream, expected: InputStream): Boolean {
+        val a = ByteArray(8192)
+        val b = ByteArray(8192)
+        while (true) {
+            val read = current.read(a)
+            if (read < 0) return true
+            var filled = 0
+            while (filled < read) {
+                val got = expected.read(b, filled, read - filled)
+                if (got < 0) return false
+                filled += got
+            }
+            if (!java.util.Arrays.equals(a, 0, read, b, 0, read)) return false
         }
     }
 
@@ -226,7 +275,7 @@ class SafPdfSaveService @Inject constructor(
             PdfInfo.pageCount(context, newFile)
             val title = repository.readerTitle(key)?.substringBeforeLast('.')?.ifBlank { "Document" } ?: "Document"
             val filename = title.replace(Regex("""[/\\\p{Cntrl}]"""), "_") + " (edited).pdf"
-            SaveResult.Saved(saver.savePdf(newFile, filename))
+            SaveResult.Saved(publish(newFile, filename))
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {

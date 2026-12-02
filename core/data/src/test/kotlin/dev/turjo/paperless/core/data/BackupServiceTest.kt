@@ -273,6 +273,36 @@ class BackupServiceTest {
         }
     }
 
+    @Test
+    fun aDamagedOrMissingSignatureImageFailsTheDocumentInsteadOfDroppingIt() = runBlocking {
+        val source = storage("sigbad-source")
+        val signature = "33333333-3333-3333-3333-333333333333"
+        val backupDir = database().withDatabase { db ->
+            seeded(source, db, { files, page ->
+                files.signaturePlacements(page.id).writeText("""[{"id":"$signature","bounds":[0.2,0.2,0.5,0.3]}]""")
+                placedSignatureFile(source, signature).apply { parentFile!!.mkdirs(); writeBytes(png()) }
+            })
+            backupOf(source, db, temp.newFolder("sigbad-backup"))
+        }
+        val image = backupDir.walkTopDown().first { it.isFile && it.name == "$signature.png" }
+        val intact = image.readBytes()
+        image.writeBytes(intact.copyOf(intact.size / 2))
+        database().withDatabase { db ->
+            val damaged = service(db, storage("sigbad-target")).restore(FileBackupTree(backupDir)) {}
+            assertEquals(0, damaged.documents)
+            assertEquals(null, db.documentDao().document("doc"))
+        }
+        image.delete()
+        database().withDatabase { db ->
+            val missing = service(db, storage("sigbad-target2")).restore(FileBackupTree(backupDir)) {}
+            assertEquals(0, missing.documents)
+        }
+        image.writeBytes(intact)
+        database().withDatabase { db ->
+            assertEquals(1, service(db, storage("sigbad-target3")).restore(FileBackupTree(backupDir)) {}.documents)
+        }
+    }
+
     private fun database() = Room.inMemoryDatabaseBuilder(app, PaperlessDatabase::class.java).build()
 
     private fun storage(name: String): Context {

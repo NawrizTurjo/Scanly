@@ -80,7 +80,14 @@ class PdfSaveServiceTest {
         }
     }
 
-    private fun service() = SafPdfSaveService(context, repository, sessions)
+    private val published = mutableListOf<String>()
+    private var failPublish = false
+
+    private fun service() = SafPdfSaveService(context, repository, sessions) { _, name ->
+        if (failPublish) throw java.io.IOException("storage full")
+        published += name
+        Uri.EMPTY
+    }
 
     private fun recoveryFiles() = File(context.filesDir, "reader/recovery").listFiles().orEmpty().toList()
 
@@ -142,6 +149,44 @@ class PdfSaveServiceTest {
         val result = service().replaceExternal(key, broken)
         assertTrue(result is SaveResult.Failed)
         assertArrayEquals(original, KillableProvider.target.readBytes())
+        assertTrue(recoveryFiles().isEmpty())
+    }
+
+    @Test
+    fun aNewerValidFileIsNeverOverwrittenByRecovery() = runBlocking {
+        val key = repository.registerExternal(uri, "doc.pdf")
+        val edited = File(context.cacheDir, "edited.pdf").also { writePdf(it, pages = 2); it.appendBytes(byteArrayOf(10)) }
+        KillableProvider.dieOnWrite = true
+        try { service().replaceExternal(key, edited) } catch (_: ProcessKilled) { }
+        KillableProvider.dieOnWrite = false
+        // Someone replaced the truncated file with a different, valid PDF before Scanly started again.
+        val newer = File(context.cacheDir, "newer.pdf").also { writePdf(it, pages = 5) }
+        KillableProvider.target.writeBytes(newer.readBytes())
+
+        assertEquals(0, service().recoverInterrupted())
+        assertArrayEquals(newer.readBytes(), KillableProvider.target.readBytes())
+        assertTrue(published.any { it.contains("original before an interrupted save") })
+        assertTrue(recoveryFiles().isEmpty())
+    }
+
+    @Test
+    fun theEditSurvivesUntilItHasBeenSavedSomewhere() = runBlocking {
+        val key = repository.registerExternal(uri, "doc.pdf")
+        val original = KillableProvider.target.readBytes()
+        val edited = File(context.cacheDir, "edited.pdf").also { writePdf(it, pages = 2); it.appendBytes(byteArrayOf(10)) }
+        KillableProvider.dieOnWrite = true
+        try { service().replaceExternal(key, edited) } catch (_: ProcessKilled) { }
+        KillableProvider.dieOnWrite = false
+
+        failPublish = true
+        service().recoverInterrupted()
+        // The original is back, but the edit has nowhere to go yet, so it stays.
+        assertArrayEquals(original, KillableProvider.target.readBytes())
+        assertTrue(recoveryFiles().any { it.name.endsWith(".edit.pdf") })
+
+        failPublish = false
+        service().recoverInterrupted()
+        assertTrue(published.any { it.contains("recovered edit") })
         assertTrue(recoveryFiles().isEmpty())
     }
 }
