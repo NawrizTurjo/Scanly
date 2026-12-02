@@ -18,7 +18,7 @@ RAM matters most here. The GPU only speeds up the emulator's rendering. Scanning
 | Android Studio (latest stable) | developer.android.com/studio → in the wizard choose Standard; install the SDK, Platform-Tools, an emulator, and one phone system image (x86_64) | Opens fine |
 | SDK extras | SDK Manager → SDK Tools: **Google USB Driver**, Android SDK Command-line Tools | — |
 | Node.js LTS | nodejs.org (Codex CLI and `codex-usage.sh` need it) | `node -v` |
-| Codex CLI | `npm i -g @openai/codex` → `codex login` (ChatGPT account) | `codex --version`; `bash tools/codex-usage.sh` prints usage |
+| Codex CLI | `npm i -g @openai/codex` → `codex login` (ChatGPT account) | `codex --version`; `bash scripts/codex-usage.sh` prints usage |
 | Claude Code | install per docs.claude.com → `claude` → log in | `claude --version` |
 | Python 3.12 | python.org (tick "Add to PATH") | `python --version` |
 | scrcpy (optional, nice) | github.com/Genymobile/scrcpy (mirrors the phone screen on the desktop) | `scrcpy` |

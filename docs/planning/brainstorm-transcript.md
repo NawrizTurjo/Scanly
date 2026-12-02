@@ -1,7 +1,7 @@
 # ChatGPT brainstorm transcript (saved 2026-11-13)
 
 Source: https://chatgpt.com/share/6af6122a-403c-83ee-8272-eb9dbae02ecc
-Saved verbatim (page text) so no session needs to reopen the link. The consolidated, corrected requirements are in 01-PRD.md; where they differ, the PRD wins.
+Saved verbatim (page text) so no session needs to reopen the link. The consolidated, corrected requirements are in ../product/PRD.md; where they differ, the PRD wins.
 
 ---
 

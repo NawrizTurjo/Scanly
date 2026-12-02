@@ -25,7 +25,7 @@ paperless/
 │   ├── pdf-fixwidth/         # Working Python reference for PT-9/EX-5 (uniform page width) + tests; desktop-only
 │   ├── fixtures/             # Python generators for synthetic test data
 │   └── codex-usage.sh
-├── test-data/                # Fixtures (NOT packaged into the APK); see 06-testing-strategy.md
+├── test-data/                # Fixtures (NOT packaged into the APK); see testing-strategy.md
 └── work/briefs/              # Worker briefs (gitignored, or kept out of history if large)
 ```
 

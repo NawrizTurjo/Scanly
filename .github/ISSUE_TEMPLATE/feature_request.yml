@@ -1,0 +1,19 @@
+name: Feature request
+description: Suggest something Scanly should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the task, not the button. The smallest version of the problem helps most.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like Scanly to do?
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: How do you do it today?

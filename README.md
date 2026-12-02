@@ -64,7 +64,7 @@ From v0.3 the desk set grew to 84 scenes, adding book close-ups, binding shadows
 
 With an open notebook, Scanly crops the whole spread when both pages are in the frame. When one page runs off the edge, it crops the page you can see in full. You can drag any corner in the editor; a magnifier follows your finger.
 
-[How detection works →](docs/detection.md)
+[How detection works →](docs/engineering/detection.md)
 
 ## Install
 
@@ -86,10 +86,10 @@ You need JDK 21, the Android SDK (platform 37.1) and NDK 30.0.16248370.
 ```bash
 ./gradlew assembleDebug             # debug APK, arm64 + x86_64
 ./gradlew testDebugUnitTest lint    # unit tests and lint
-bash tools/check.sh                 # full gate: build, tests, lint, imaging regressions, network guard
+bash scripts/check.sh               # full gate: build, tests, lint, imaging regressions, network guard
 ```
 
-Release builds read signing details from a local `keystore.properties` (not in the repository) and produce an arm64-only APK of about 33 MB. OpenCV comes from a slim build in `third_party/opencv` (see its README).
+Release builds read signing details from a local `keystore.properties` (not in the repository) and produce an arm64-only APK of about 33 MB. OpenCV comes from a slim build in `third_party/opencv` (see its README). Pushing a version tag makes GitHub Actions build, sign, patch and publish a release; see [docs/release/RELEASING.md](docs/release/RELEASING.md).
 
 ## Project layout
 
@@ -110,20 +110,26 @@ flowchart LR
 | Path | Contents |
 |---|---|
 | `app/`, `core/`, `feature/` | The Android app |
+| `build-logic/`, `gradle/` | Gradle convention plugins, version catalog, the app version (`gradle/version.properties`) |
+| `third_party/` | Vendored slim OpenCV and Tesseract builds |
+| `scripts/` | Check gate, emulator helpers and release tooling (`scripts/release/`) |
+| `.github/` | CI, the release pipeline, issue and pull request templates |
 | `tools/imaging-lab/` | Python reference for every image algorithm; the Kotlin port must match it |
 | `tools/fixtures/` | Generators for the labelled test photos and PDFs in `test-data/` |
 | `tools/pdf-fixwidth/` | Desktop tool that gives every PDF page the same width |
-| `docs/` | Requirements, architecture, testing, roadmap |
+| `docs/` | `product/`, `engineering/`, `release/`, `planning/` (see the [index](docs/README.md)) |
 
 ## Documentation
 
-- [Requirements](docs/01-PRD.md): what v1 includes and leaves out
-- [Architecture](docs/02-architecture.md): modules, data model, image pipeline, reader
-- [Page detection](docs/detection.md): the algorithm, test sets and known limits
-- [Dependencies and licences](docs/03-dependencies-licensing.md): Apache-2.0, MIT and BSD only
-- [Testing](docs/06-testing-strategy.md): fixtures, parity tests, emulator checks
-- [Roadmap](docs/05-roadmap-sessions.md) and [progress tracker](tracker.md)
+- [Requirements](docs/product/PRD.md): what v1 includes and leaves out
+- [Architecture](docs/engineering/architecture.md): modules, data model, image pipeline, reader
+- [Page detection](docs/engineering/detection.md): the algorithm, test sets and known limits
+- [Dependencies and licences](docs/engineering/dependencies-licensing.md): Apache-2.0, MIT and BSD only
+- [Testing](docs/engineering/testing-strategy.md): fixtures, parity tests, emulator checks
+- [Releasing](docs/release/RELEASING.md): tags, nightly builds, patches, signing secrets
+- [Roadmap](docs/planning/roadmap-sessions.md) and [progress tracker](docs/planning/tracker.md)
+- [Contributing](CONTRIBUTING.md), [Changelog](CHANGELOG.md) and [Security policy](SECURITY.md)
 
 ## Licences
 
-Scanly uses OpenCV, PdfBox-Android, AndroidX, Coil and a few other libraries, all under Apache-2.0, MIT or BSD. The full list with versions is in the app under Settings → About → Open-source licences, and in [docs/03](docs/03-dependencies-licensing.md).
+Scanly is released under the [Apache License 2.0](LICENSE). It uses OpenCV, PdfBox-Android, AndroidX, Coil and a few other libraries, all under Apache-2.0, MIT or BSD. The full list with versions is in the app under Settings → About → Open-source licences, and in the [dependency list](docs/engineering/dependencies-licensing.md).

@@ -1,7 +1,7 @@
 """Enhancement regression on rectified fixtures (truth quads), with a contact sheet.
 
 Usage: python tools/imaging-lab/run_enhance.py [--sheet]
-Checks (docs/06): shadow fix halves paper non-uniformity; stroke contrast not reduced;
+Checks (docs/engineering/testing-strategy.md): shadow fix halves paper non-uniformity; stroke contrast not reduced;
 glare warning matches the large-glare truth; Document output resembles the clean source page.
 """
 import argparse

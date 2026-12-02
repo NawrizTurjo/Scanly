@@ -70,7 +70,7 @@ test-data/
 | Annotations | Coordinate mapping round trip at zoom 1×/2×/4× | Error < 1 PDF point |
 | UI | Compose UI tests for critical flows (scan → save → export) | Pass on the emulator |
 
-`tools/check.sh` runs `./gradlew assembleDebug testDebugUnitTest lint` plus the Python lab regression (`imaging-lab/run_regression.py`, which prints the metrics table). Opus runs it before every merge.
+`scripts/check.sh` runs `./gradlew assembleDebug testDebugUnitTest lint` plus the Python lab regression (`imaging-lab/run_regression.py`, which prints the metrics table). Opus runs it before every merge.
 
 ## 3. On-device checks (real phone)
 - Install via `adb install -r`, then capture screenshots with `adb exec-out screencap -p`. Opus *looks at* each screenshot.
@@ -78,4 +78,4 @@ test-data/
 - Performance: `adb shell dumpsys gfxinfo <pkg>` for jank, and the Android Studio profiler for memory during a 50-page batch and the 300-page reader test.
 
 ## 4. Release regression checklist (Phase 8)
-One pass through every PRD acceptance row on the phone, including printing one real PT-12 duplex job and checking the page order on paper. The result is recorded in `tracker.md`.
+One pass through every PRD acceptance row on the phone, including printing one real PT-12 duplex job and checking the page order on paper. The result is recorded in `docs/planning/tracker.md`.

@@ -10,14 +10,14 @@ Legend for the worker split: **O** = Opus (judgment, algorithms, integration, ve
 ---
 
 ## S0 — Desktop setup (you, about 1–2 h; Claude only verifies) · 0.5 session
-Follow `08-desktop-setup.md`. Claude checks that `adb devices` shows the phone, that `java`, `python`, `codex`, and `git` are on PATH, and that a blank Compose template app builds and installs.
+Follow `../engineering/desktop-setup.md`. Claude checks that `adb devices` shows the phone, that `java`, `python`, `codex`, and `git` are on PATH, and that a blank Compose template app builds and installs.
 
 ## S1 — Planning gate + skeleton + test data · 1 session
 - O: re-read every doc, resolve `07` decisions with you, **wait for approval**.
 - S: research the latest stable versions of every dependency and update `03`.
 - C1: Gradle multi-module skeleton, version catalog, Hilt, an empty NavHost with 4 bottom tabs, and the design system (dynamic colour theme).
 - C2: `tools/fixtures/` Python generators → synthetic scanner fixtures with ground-truth corners, plus the PDF fixture set (see `06`).
-- O: CI-style local check script `tools/check.sh` (assemble + unit tests + lint).
+- O: CI-style local check script `scripts/check.sh` (assemble + unit tests + lint).
 - **Exit:** the app installs on the phone with a themed empty shell; `test-data/` is populated with a `README` and ground-truth JSON.
 
 ## Phase 1 — Functional scanner (manual crop) · 2 sessions
@@ -127,4 +127,4 @@ The 2026-11-15 additions cost about +9.5 sessions. They all come after the daily
 ## Pacing tips
 - Two sessions a week → about 3–3.5 months for the full v1, and still about 3 weeks to the daily driver.
 - If Codex usage is low (< 40%), run 3 workers on independent modules. Phases 4, 5b, 6 and 7b parallelise well (different modules and tools). Phases 2 and 3 don't: they're algorithm work that Opus should keep.
-- Never start a phase on a red build. Each phase starts with `tools/check.sh` green on `main`.
+- Never start a phase on a red build. Each phase starts with `scripts/check.sh` green on `main`.

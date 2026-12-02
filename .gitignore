@@ -30,3 +30,7 @@ keystore.properties
 # Built APKs handed to the user
 dist/
 app-testing/
+
+# Local
+bin/
+gpt-prompt-template.md

@@ -1,7 +1,7 @@
 # ChatGPT chat 2: why PDF tools exist (saved 2026-11-15)
 
 Source: https://chatgpt.com/share/6af951f2-764c-83ee-b6f3-143e2711119e
-Saved verbatim. The features chosen from it are in 01-PRD.md (RD-*, PT-10..16, SC-12..16, DM-8..10). Not adopted: a Windows app / Kotlin Multiplatform, MuPDF (AGPL), and local-LLM summaries (see 07 §D).
+Saved verbatim. The features chosen from it are in ../product/PRD.md (RD-*, PT-10..16, SC-12..16, DM-8..10). Not adopted: a Windows app / Kotlin Multiplatform, MuPDF (AGPL), and local-LLM summaries (see 07 §D).
 
 ---
 

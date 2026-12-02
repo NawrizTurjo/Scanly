@@ -1,0 +1,9 @@
+Scanly
+Copyright 2026 The Scanly authors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Scanly bundles third-party libraries under Apache-2.0, MIT or BSD licences, among them OpenCV,
+PdfBox-Android, Tesseract and Leptonica (via Tesseract4Android), AndroidX, Coil, Haze and Hilt.
+The full list with versions is in docs/engineering/dependencies-licensing.md and in the app
+under Settings > About > Open-source licences.

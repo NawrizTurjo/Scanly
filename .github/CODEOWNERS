@@ -1,0 +1,5 @@
+* @NawrizTurjo
+# The release pipeline holds the signing key; changes to it always need the owner.
+/.github/workflows/ @NawrizTurjo
+/scripts/release/ @NawrizTurjo
+/build-logic/ @NawrizTurjo

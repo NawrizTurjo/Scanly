@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The merge gate: build, unit tests, lint, plus the Python fixture/lab checks when present.
-# Usage: bash tools/check.sh            (from the repo root or any subfolder)
+# Usage: bash scripts/check.sh            (from the repo root or any subfolder)
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
@@ -44,13 +44,6 @@ if [ -d tools/pdf-fixwidth/tests ] && [ -n "$PY" ] && "$PY" -c "import fitz" 2>/
 fi
 
 step "Network guard: INTERNET only for the updater (user decision 2026-11-25)"
-merged=$(find app/build/intermediates -name AndroidManifest.xml -path "*merged_manifest*" 2>/dev/null | head -1)
-if [ -z "$merged" ]; then echo "FAIL: merged manifest not found"; exit 1; fi
-grep -q "android.permission.INTERNET" "$merged" || { echo "FAIL: the updater needs INTERNET in $merged"; exit 1; }
-# Network code may live only in the updater; anything else that opens a connection fails the check.
-net=$(grep -rlE 'HttpURLConnection|openConnection\(|java\.net\.Socket|okhttp3|io\.ktor' --include=*.kt app core feature \
-  | grep -v "/build/" | grep -v "feature/settings/src/main/kotlin/dev/turjo/paperless/feature/settings/UpdatesViewModel.kt" || true)
-if [ -n "$net" ]; then echo "FAIL: network code outside the updater:"; echo "$net"; exit 1; fi
-echo "ok ($merged)"
+bash scripts/check-network.sh
 
 printf '\nCHECK PASSED\n'

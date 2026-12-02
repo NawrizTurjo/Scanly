@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Screenshot the emulator, downsized for review: bash tools/shot.sh <name> [width]
+# Screenshot the emulator, downsized for review: bash scripts/shot.sh <name> [width]
 set -e
 ADB=${ADB:-/g/Android/Sdk/platform-tools/adb.exe}
 out="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)/work/shots/$1.png"

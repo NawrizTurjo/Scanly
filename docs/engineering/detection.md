@@ -62,7 +62,7 @@ We prototype every change in Python under `tools/imaging-lab/` and port it to Ko
 | `scanner/desk` | 56 | Notebooks, laptops, desk mats, pens, clipped and covered pages, dim light | 1 | 40 |
 | Private phone photos | 90 | Handwritten and printed notes from real use | judged by eye | judged by eye |
 
-A synthetic or special photo counts as a hit when every corner lands within 2% of the image diagonal of the truth. Desk scenes use the mean corner error under 3%. `tools/check.sh` fails if desk hits drop below 37.
+A synthetic or special photo counts as a hit when every corner lands within 2% of the image diagonal of the truth. Desk scenes use the mean corner error under 3%. `scripts/check.sh` fails if desk hits drop below 37.
 
 Reproduce the numbers:
 

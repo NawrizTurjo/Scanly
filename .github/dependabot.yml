@@ -1,0 +1,10 @@
+version: 2
+updates:
+  # Pins in the workflows move through reviewed pull requests, not silently.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

@@ -1,7 +1,7 @@
 """Imaging lab regression: detection accuracy and warp quality against test-data ground truth.
 
 Usage:  python tools/imaging-lab/run_regression.py [--set desk] [--sheet] [--only CATEGORY]
-Exit code 1 when an acceptance threshold from docs/06 is missed.
+Exit code 1 when an acceptance threshold from docs/engineering/testing-strategy.md is missed.
 """
 import argparse
 import json
@@ -24,10 +24,10 @@ DESK = ROOT / "test-data" / "scanner" / "desk"
 OUT = ROOT / "work" / "lab"
 
 HIT_DIAG = 0.02        # SC-1: corner within 2% of the diagonal
-MEAN_DIAG = 0.015      # docs/06: mean error < 1.5% of the diagonal
-DETECT_RATE = 0.90     # docs/06: >= 90% detected (synthetic)
+MEAN_DIAG = 0.015      # docs/engineering/testing-strategy.md: mean error < 1.5% of the diagonal
+DETECT_RATE = 0.90     # docs/engineering/testing-strategy.md: >= 90% detected (synthetic)
 DESK_MIN_HITS = 58     # detector v2.1 scores 61/84 on the desk set (incl. book scenes); guard against regressions
-WARP_SSIM = 0.85       # docs/06: SSIM >= 0.85 on clean/skewed
+WARP_SSIM = 0.85       # docs/engineering/testing-strategy.md: SSIM >= 0.85 on clean/skewed
 DESK_HIT_DIAG = 0.03
 
 

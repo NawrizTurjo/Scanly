@@ -22,8 +22,9 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
             defaultConfig {
                 applicationId = "dev.turjo.paperless"
                 targetSdk = 37
-                versionCode = 17
-                versionName = "2.0.0"
+                val release = scanlyVersion(this@with)
+                versionName = release
+                versionCode = versionCodeOf(release)
                 testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
             }
             // The emulator needs x86_64; phones only need arm64 (keeps the release APK small: OpenCV is 15 MB on arm64).
@@ -80,6 +81,34 @@ class HiltConventionPlugin : Plugin<Project> {
         dependencies.add("ksp", library("hilt-compiler"))
         Unit
     }
+}
+
+/**
+ * The app version: `versionName` in gradle/version.properties, or `-Pscanly.versionName=...` (CI passes the
+ * release tag). Format: MAJOR.MINOR.PATCH, optionally -nightly.N.
+ */
+private fun scanlyVersion(project: Project): String {
+    val override = project.findProperty("scanly.versionName") as String?
+    if (!override.isNullOrBlank()) return override
+    // Read through a provider so the configuration cache notices when the file changes.
+    val text = project.providers.fileContents(project.rootProject.layout.projectDirectory.file("gradle/version.properties"))
+        .asText.get()
+    return java.util.Properties().apply { load(text.reader()) }.getProperty("versionName").trim()
+}
+
+/**
+ * versionCode from the version name, so it never needs editing by hand and always rises with the version:
+ * (major * 10000 + minor * 100 + patch) * 10 + stage, where stage is N for nightly N (1 to 8) and 9 for the
+ * stable release. 2.1.0-nightly.1 is 201001 and 2.1.0 is 201009, so a nightly always sorts below its release.
+ */
+internal fun versionCodeOf(version: String): Int {
+    val match = Regex("""(\d+)\.(\d+)\.(\d+)(?:-nightly\.(\d+))?""").matchEntire(version)
+        ?: error("Version '$version' must look like 2.1.0 or 2.1.0-nightly.1")
+    val (major, minor, patch) = match.groupValues.drop(1).take(3).map(String::toInt)
+    val nightly = match.groupValues[4].takeIf { it.isNotEmpty() }?.toInt()
+    require(minor < 100 && patch < 100) { "Minor and patch must stay below 100 in '$version'" }
+    require(nightly == null || nightly in 1..8) { "Nightly number must be 1 to 8 in '$version'" }
+    return (major * 10000 + minor * 100 + patch) * 10 + (nightly ?: 9)
 }
 
 /**

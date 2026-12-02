@@ -6,17 +6,23 @@
 
 | Document | Read it for |
 |---|---|
-| [Requirements](01-PRD.md) | Every v1 feature with its ID (SC-, DM-, RD-, PT-, EX-), plus what v1 leaves out |
-| [Architecture](02-architecture.md) | Modules, data model, image pipeline, PDF layer, reader design; section 8 lists what changed while building |
-| [Page detection](detection.md) | How Scanly finds the page in a photo, the test sets and the known failures |
-| [Testing](06-testing-strategy.md) | Fixtures with ground truth, Python/Kotlin parity tests, emulator and phone checks |
-| [Dependencies and licences](03-dependencies-licensing.md) | Each library, its version and licence; what we refuse to use and why |
+| [Requirements](product/PRD.md) | Every v1 feature with its ID (SC-, DM-, RD-, PT-, EX-), plus what v1 leaves out |
+| [Architecture](engineering/architecture.md) | Modules, data model, image pipeline, PDF layer, reader design; section 8 lists what changed while building |
+| [Page detection](engineering/detection.md) | How Scanly finds the page in a photo, the test sets and the known failures |
+| [Testing](engineering/testing-strategy.md) | Fixtures with ground truth, Python/Kotlin parity tests, emulator and phone checks |
+| [Dependencies and licences](engineering/dependencies-licensing.md) | Each library, its version and licence; what we refuse to use and why |
+
+## Releasing
+
+| Document | Read it for |
+|---|---|
+| [Releasing](release/RELEASING.md) | Version tags, nightly and stable builds, delta patches, signing secrets, what needs your approval |
 
 ## Screens
 
 | Document | Read it for |
 |---|---|
-| [Screens and navigation](04-screens-navigation.md) | Screen-by-screen spec and the navigation graph |
+| [Screens and navigation](product/screens-navigation.md) | Screen-by-screen spec and the navigation graph |
 
 <table>
 <tr>
@@ -39,9 +45,9 @@ These files show how the project was planned and built. They describe intent at 
 
 | Document | Contents |
 |---|---|
-| [Roadmap](05-roadmap-sessions.md) | Phases S0 to P8 with session estimates |
-| [Risks and decisions](07-risks-open-questions.md) | Technical risks and the gate decisions D1 to D15 |
-| [Desktop setup](08-desktop-setup.md) | Toolchain installation for the build machine |
-| [Session prompts](09-session-prompts.md) | Prompts used to run each build session |
-| [Brainstorm, part 1](00-chatgpt-brainstorm-transcript.md) and [part 2](00b-chatgpt-pdf-tools-transcript.md) | The original idea conversations |
-| [Progress tracker](../tracker.md) | Phase checklist and a log of every session |
+| [Roadmap](planning/roadmap-sessions.md) | Phases S0 to P8 with session estimates |
+| [Risks and decisions](product/risks-open-questions.md) | Technical risks and the gate decisions D1 to D15 |
+| [Desktop setup](engineering/desktop-setup.md) | Toolchain installation for the build machine |
+| [Session prompts](planning/session-prompts.md) | Prompts used to run each build session |
+| [Brainstorm, part 1](planning/brainstorm-transcript.md) and [part 2](planning/pdf-tools-brainstorm.md) | The original idea conversations |
+| [Progress tracker](planning/tracker.md) | Phase checklist and a log of every session |
