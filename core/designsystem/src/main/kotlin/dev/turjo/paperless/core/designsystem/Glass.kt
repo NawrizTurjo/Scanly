@@ -144,14 +144,41 @@ fun GlassBar(modifier: Modifier = Modifier, cornerRadius: Dp = 0.dp, content: @C
         Box(modifier, content = content)
         return
     }
+    // Menus, dialogs and sheets opened from a bar must not inherit the clear containers below: remember
+    // the real colours so SolidPopupTheme can bring them back.
+    val solid = LocalPopupColorScheme.current ?: MaterialTheme.colorScheme
     Box(modifier.glassSurface(cornerRadius)) {
         MaterialExpressiveTheme(
             colorScheme = MaterialTheme.colorScheme.withClearContainers(),
             motionScheme = MotionScheme.expressive(),
             shapes = MaterialTheme.shapes,
             typography = MaterialTheme.typography,
-        ) { content() }
+        ) { CompositionLocalProvider(LocalPopupColorScheme provides solid) { content() } }
     }
+}
+
+/** The real, opaque colour scheme while content sits inside a glass bar's clear containers; null elsewhere. */
+val LocalPopupColorScheme = compositionLocalOf<ColorScheme?> { null }
+
+/**
+ * Wrap anything that opens its own window (menu, dialog, sheet) in this. Inside a glass bar the theme has
+ * transparent container colours, which left a bar's menu with text floating over the page. Here the
+ * window gets the real colours back; outside a bar this does nothing.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun SolidPopupTheme(content: @Composable () -> Unit) {
+    val scheme = LocalPopupColorScheme.current
+    if (scheme == null) {
+        content()
+        return
+    }
+    MaterialExpressiveTheme(
+        colorScheme = scheme,
+        motionScheme = MotionScheme.expressive(),
+        shapes = MaterialTheme.shapes,
+        typography = MaterialTheme.typography,
+    ) { CompositionLocalProvider(LocalPopupColorScheme provides null, content = content) }
 }
 
 private fun ColorScheme.withClearContainers() = copy(

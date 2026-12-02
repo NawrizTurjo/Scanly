@@ -13,6 +13,7 @@ A row says only what was done; nothing here is claimed for a real camera or real
 | ID card: split across saved groups | Static | Reported as a way to detach a sheet; save now refuses such a split. Not run on the emulator |
 | ID card: sheet shows updating while a side renders | Compile only; static review | No test and not observed: a render on the emulator finishes too fast to see the state |
 | Tab state (scroll, back) | Emulator | Settings scroll position kept across a trip to Home; back from Settings and Reader goes Home; back on Home leaves the app |
+| Menu opened from a glass bar (Document screen More menu), dark with glass | Emulator | Was see-through (owner report); now solid and readable after the fix |
 | Settings order and glass sliders | Emulator screenshot | Appearance first; sliders appear with Glass on. Extreme slider values not judged visually |
 | Merge PDFs | Emulator | 15 + 6 pages merged into 21; Choose PDFs again and Merge PDFs labels present; opens in Reader |
 | Reader: password-protected PDF | Emulator | Unlock dialog; wrong password stays open with an error; right password opens the PDF |

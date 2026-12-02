@@ -26,7 +26,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import dev.turjo.paperless.core.designsystem.SolidDialog
 import androidx.compose.ui.window.DialogProperties
 import dev.turjo.paperless.core.data.SavedSignature
 import dev.turjo.paperless.core.data.SignatureStore
@@ -146,7 +146,7 @@ private fun SignaturePad(
     var error by remember { mutableStateOf(false) }
     val canvasLabel = stringResource(R.string.signature_draw_area)
     val thicknessLabel = stringResource(R.string.signature_thickness)
-    Dialog({ if (!saving) onDismiss() }, DialogProperties(usePlatformDefaultWidth = false)) {
+    SolidDialog({ if (!saving) onDismiss() }, DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding().padding(16.dp)) {
                 Text(stringResource(R.string.signature_new), style = MaterialTheme.typography.headlineSmall)

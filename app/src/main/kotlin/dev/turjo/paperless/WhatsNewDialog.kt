@@ -30,7 +30,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import dev.turjo.paperless.core.designsystem.SolidDialog
 import dev.turjo.paperless.core.designsystem.BlurBehindWindow
 import dev.turjo.paperless.core.designsystem.glassDialogColor
 import dev.turjo.paperless.core.designsystem.glassEdge
@@ -43,7 +43,7 @@ internal fun WhatsNewDialog(version: String, release: WhatsNewRelease?, onDismis
     val pager = rememberPagerState { cards.size }
     val scope = rememberCoroutineScope()
     val lastPage = cards.isEmpty() || pager.currentPage == cards.lastIndex
-    Dialog(onDismissRequest = onDismiss) {
+    SolidDialog(onDismissRequest = onDismiss) {
         BlurBehindWindow()
         Surface(
             modifier = Modifier.fillMaxWidth().glassEdge(MaterialTheme.shapes.extraLarge),

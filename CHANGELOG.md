@@ -10,6 +10,7 @@ User-facing changes for each release. Full notes with download links are on the
 ### Added
 - Reader: unlock a password-protected PDF in place. An Unlock button opens a password dialog; a wrong password keeps the dialog open, the right one opens the PDF in the same tab.
 - Glass blur and frost sliders under Settings > Appearance, with a reset.
+- Menus, dialogs and sheets opened from a glass bar are solid again (the Document screen More menu was see-through).
 - Cards and shortcut tiles on Home and Files press in slightly under your finger.
 - Automatic builds: pushing a version tag builds, signs, patches and publishes a release (see docs/release/RELEASING.md).
 

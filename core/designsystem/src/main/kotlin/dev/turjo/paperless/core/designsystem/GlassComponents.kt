@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -116,6 +117,16 @@ fun ScanlyScaffold(
     }
 }
 
+/** Compose's Dialog with the real colours restored when it is opened from inside a glass bar (see [SolidPopupTheme]). */
+@Composable
+fun SolidDialog(
+    onDismissRequest: () -> Unit,
+    properties: DialogProperties = DialogProperties(),
+    content: @Composable () -> Unit,
+) = SolidPopupTheme {
+    androidx.compose.ui.window.Dialog(onDismissRequest, properties, content)
+}
+
 /** Material's AlertDialog; with glass on it is see-through over a blurred screen. */
 @Composable
 fun AlertDialog(
@@ -127,13 +138,13 @@ fun AlertDialog(
     title: @Composable (() -> Unit)? = null,
     text: @Composable (() -> Unit)? = null,
     shape: Shape = AlertDialogDefaults.shape,
-    containerColor: Color = AlertDialogDefaults.containerColor,
-    iconContentColor: Color = AlertDialogDefaults.iconContentColor,
-    titleContentColor: Color = AlertDialogDefaults.titleContentColor,
-    textContentColor: Color = AlertDialogDefaults.textContentColor,
+    containerColor: Color = Color.Unspecified,
+    iconContentColor: Color = Color.Unspecified,
+    titleContentColor: Color = Color.Unspecified,
+    textContentColor: Color = Color.Unspecified,
     tonalElevation: Dp = AlertDialogDefaults.TonalElevation,
     properties: DialogProperties = DialogProperties(),
-) {
+) = SolidPopupTheme {
     val glass = LocalGlassEnabled.current
     M3AlertDialog(
         onDismissRequest = onDismissRequest,
@@ -147,10 +158,10 @@ fun AlertDialog(
         title = title,
         text = text,
         shape = shape,
-        containerColor = glassDialogColor(containerColor),
-        iconContentColor = iconContentColor,
-        titleContentColor = titleContentColor,
-        textContentColor = textContentColor,
+        containerColor = glassDialogColor(containerColor.takeOrElse { AlertDialogDefaults.containerColor }),
+        iconContentColor = iconContentColor.takeOrElse { AlertDialogDefaults.iconContentColor },
+        titleContentColor = titleContentColor.takeOrElse { AlertDialogDefaults.titleContentColor },
+        textContentColor = textContentColor.takeOrElse { AlertDialogDefaults.textContentColor },
         tonalElevation = if (glass) 0.dp else tonalElevation,
         properties = properties,
     )
@@ -167,7 +178,7 @@ fun ModalBottomSheet(
     modifier: Modifier = Modifier,
     sheetState: SheetState = rememberModalBottomSheetState(),
     content: @Composable ColumnScope.() -> Unit,
-) {
+) = SolidPopupTheme {
     M3ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier,
@@ -186,10 +197,10 @@ fun DropdownMenu(
     scrollState: ScrollState = rememberScrollState(),
     properties: PopupProperties = PopupProperties(focusable = true),
     shape: Shape = MenuDefaults.shape,
-    containerColor: Color = MenuDefaults.containerColor,
+    containerColor: Color = Color.Unspecified,
     border: BorderStroke? = null,
     content: @Composable ColumnScope.() -> Unit,
-) {
+) = SolidPopupTheme {
     M3DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
@@ -198,7 +209,7 @@ fun DropdownMenu(
         scrollState = scrollState,
         properties = properties,
         shape = shape,
-        containerColor = containerColor,
+        containerColor = containerColor.takeOrElse { MenuDefaults.containerColor },
         border = border,
         content = content,
     )
