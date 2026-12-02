@@ -31,4 +31,6 @@ Baseline: v2.0.0. Updated 2026-12-02. Labels as in the [README](README.md).
 
 ## Released
 
+[`v2.1.0-nightly.3`](https://github.com/NawrizTurjo/Scanly/releases/tag/v2.1.0-nightly.3) (pre-release, 2026-12-02): data-integrity fixes, discoverability changes and the emulator smoke suite. Patches from 2.0.0, nightly 1 and nightly 2 (1.5 to 1.6 MB). Updated in-app from nightly 2 on the emulator.
+
 [`v2.1.0-nightly.1`](https://github.com/NawrizTurjo/Scanly/releases/tag/v2.1.0-nightly.1) (pre-release, 2026-12-02), cut with `scripts/release/new-release.sh`. The in-app update from 2.0.0 was run end to end on the emulator. See [RELEASING](../release/RELEASING.md). Do not cut a second nightly until the phone test of this one brings findings.
