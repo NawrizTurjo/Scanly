@@ -49,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.listSaver
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -136,10 +137,36 @@ private enum class Tab(val route: Route, val label: Int, val icon: Int) {
     SETTINGS(SettingsRoute, R.string.tab_settings, DesignR.drawable.ic_settings),
 }
 
-private fun NavBackStack<NavKey>.replaceAll(vararg keys: Route) {
-    clear()
-    addAll(keys)
+private fun NavKey.tab(): Tab? = when (this) {
+    is FilesEntryRoute -> Tab.LIBRARY
+    else -> Tab.entries.firstOrNull { it.route == this }
 }
+
+/**
+ * Makes [route] (a tab root) the visible tab. The other tab roots stay in the stack, so their scroll
+ * position and screen state are still there when the user comes back; detail screens above them go.
+ * Order: other tabs, then Home, then the visible tab (just Home when Home is visible).
+ */
+private fun NavBackStack<NavKey>.switchTab(route: Route) {
+    val tab = checkNotNull(route.tab()) { "$route is not a tab root" }
+    val roots = LinkedHashMap<Tab, NavKey>()
+    for (key in this) key.tab()?.let { roots[it] = key }
+    val home = roots.remove(Tab.HOME)
+    roots.remove(tab)
+    // Home always sits right under the visible tab, so back (and its animation) goes Home.
+    val ordered = roots.values.toList() + listOfNotNull(home.takeIf { tab != Tab.HOME }) + route
+    clear()
+    addAll(ordered)
+}
+
+/** Shows [details] on top of the tab root [root]; the other tab roots stay underneath. */
+private fun NavBackStack<NavKey>.openOver(root: Route, vararg details: Route) {
+    switchTab(root)
+    addAll(details)
+}
+
+/** The tab the user is working in, even while a detail screen is on top of it. */
+private fun NavBackStack<NavKey>.currentTabRoot(): NavKey? = lastOrNull { it.tab() != null }
 
 /** Back from the camera's "review" goes to an existing Review for the same draft instead of stacking another. */
 private fun NavBackStack<NavKey>.showReview(draftId: String) {
@@ -191,22 +218,20 @@ internal fun ScanlyNavigation(
                 is ReviewRoute -> {
                     if (event.previousScanSaved) {
                         val root = if (backStack.lastOrNull() == HomeRoute) HomeRoute else LibraryRoute
-                        backStack.replaceAll(root, route)
+                        backStack.openOver(root, route)
                     } else {
                         backStack.showReview(route.draftDocumentId)
                     }
                 }
-                ToolsRoute -> backStack.replaceAll(HomeRoute, ToolsRoute)
+                ToolsRoute -> backStack.openOver(HomeRoute, ToolsRoute)
                 null -> Unit
-                else -> backStack.replaceAll(LibraryRoute, route)
+                else -> backStack.openOver(LibraryRoute, route)
             }
             event.pdfKey?.let { key ->
                 if (pendingPdfs.none { it.key == key && it.startTool == event.startTool }) {
                     pendingPdfs += PendingPdf(key, event.pdfTitle, event.startTool)
                 }
-                if (backStack.size != 1 || backStack.lastOrNull() != ReaderRoute) {
-                    backStack.replaceAll(ReaderRoute)
-                }
+                if (backStack.lastOrNull() != ReaderRoute) backStack.switchTab(ReaderRoute)
             }
             scope.launch {
                 if (event.previousScanSaved) {
@@ -227,11 +252,9 @@ internal fun ScanlyNavigation(
         canPrompt = canShowWhatsNew,
     )
 
-    // Files, Reader and Settings replace the whole stack, so back from them has nothing to pop
-    // and would close the app. Go Home instead; back on Home closes the app as usual.
-    BackHandler(enabled = backStack.size == 1 && currentTab != null && top != HomeRoute) {
-        backStack.replaceAll(HomeRoute)
-    }
+    // Tab roots stay in the stack so each tab keeps its state. Home sits under the visible tab, so
+    // popping goes Home; back on Home leaves the app (see the BackHandler after NavDisplay).
+    val activity = LocalActivity.current
     val glass = LocalGlassEnabled.current
     ScanlyScaffold(
         // Glass captures the content into an offscreen layer; only tab screens sit under the glass
@@ -245,7 +268,7 @@ internal fun ScanlyNavigation(
                         for (tab in Tab.entries) {
                             ShortNavigationBarItem(
                                 selected = tab == currentTab,
-                                onClick = { if (tab != currentTab) backStack.replaceAll(tab.route) },
+                                onClick = { if (tab != currentTab) backStack.switchTab(tab.route) },
                                 icon = { Icon(painterResource(tab.icon), contentDescription = null) },
                                 label = { Text(stringResource(tab.label)) },
                             )
@@ -283,7 +306,14 @@ internal fun ScanlyNavigation(
         Box(contentModifier) {
                 NavDisplay(
                     backStack = backStack,
-                    onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
+                    onBack = {
+                        when {
+                            // A tab opened with nothing under it (open-with, shortcut): go Home.
+                            currentTab != null && currentTab != Tab.HOME && backStack.getOrNull(backStack.lastIndex - 1) != HomeRoute ->
+                                backStack.switchTab(HomeRoute)
+                            backStack.size > 1 -> backStack.removeAt(backStack.lastIndex)
+                        }
+                    },
                     modifier = Modifier.fillMaxSize(),
                     // The default back-gesture preview shrinks the leaving screen into a card over a
                     // dark backdrop. Slide it away with the finger and bring the previous screen in instead.
@@ -308,10 +338,10 @@ internal fun ScanlyNavigation(
                                         else -> homeShortcutRoute(id)?.let(backStack::add)
                                     }
                                 },
-                                onSearch = { backStack.add(FilesEntryRoute(focusSearch = true)) },
-                                onFiles = { backStack.add(LibraryRoute) },
+                                onSearch = { backStack.switchTab(FilesEntryRoute(focusSearch = true)) },
+                                onFiles = { backStack.switchTab(LibraryRoute) },
                                 onOpenDocument = { backStack.add(DocumentRoute(it)) },
-                                onSelectDocument = { backStack.add(FilesEntryRoute(selectDocumentId = it)) },
+                                onSelectDocument = { backStack.switchTab(FilesEntryRoute(selectDocumentId = it)) },
                                 onOpenDraft = { backStack.showReview(it) },
                                 recentToolOutputs = { host -> HomeToolOutputs(onOpenFile, host) },
                             )
@@ -400,8 +430,8 @@ internal fun ScanlyNavigation(
                                 onViewPage = { backStack.add(PageViewerRoute(key.draftDocumentId, it)) },
                                 onAddMore = { backStack.add(CameraRoute(resumeDraftId = key.draftDocumentId)) },
                                 onSaved = { documentId ->
-                                    val root = if (backStack.firstOrNull() == HomeRoute) HomeRoute else LibraryRoute
-                                    backStack.replaceAll(root, DocumentRoute(documentId))
+                                    val root = if (backStack.currentTabRoot() == HomeRoute) HomeRoute else LibraryRoute
+                                    backStack.openOver(root, DocumentRoute(documentId))
                                 },
                                 onBack = { backStack.removeAt(backStack.lastIndex) },
                                 onExport = { exportDocumentId = it },
@@ -432,6 +462,9 @@ internal fun ScanlyNavigation(
                         }
                     },
                 )
+                // Registered after NavDisplay so it wins: back on Home with other tabs kept underneath
+                // leaves the app instead of popping into one of them.
+                BackHandler(enabled = top == HomeRoute && backStack.size > 1) { activity?.finish() }
         }
         }
     }

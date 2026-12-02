@@ -75,6 +75,8 @@ class DataStoreSettingsRepositoryTest {
             UserSettings(amoledBlack = true) to { it.setAmoledBlack(true) },
             UserSettings(shrinkOriginalsAfterDays = 90) to { it.setShrinkOriginalsAfterDays(90) },
             UserSettings(glass = true) to { it.setGlass(true) },
+            UserSettings(glassBlur = 4f, glassFrost = 0.3f) to { it.setGlassLook(4f, 0.3f) },
+            UserSettings(glassBlur = 32f, glassFrost = 0.95f) to { it.setGlassLook(99f, 5f) },
             UserSettings(ocrOnlyWhileCharging = true) to { it.setOcrOnlyWhileCharging(true) },
             UserSettings(accent = AccentColor.ROSE) to { it.setAccent(AccentColor.ROSE) },
             CustomTheme(ThemeColor(120f, 30f), second = ThemeColor(10f, 0f), third = null).let { theme ->

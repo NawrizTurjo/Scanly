@@ -52,6 +52,10 @@ import dev.chrisbanes.haze.rememberHazeState
  */
 val LocalGlassEnabled = staticCompositionLocalOf { false }
 
+/** Glass blur radius in dp, and how strongly glass is frosted with the page colour (0..1). */
+val LocalGlassBlur = staticCompositionLocalOf { 12f }
+val LocalGlassFrost = staticCompositionLocalOf { 0.62f }
+
 /** True when the active scheme is AMOLED black: glass then keeps pure black backgrounds. */
 internal val LocalGlassOnBlack = staticCompositionLocalOf { false }
 
@@ -93,8 +97,9 @@ fun Modifier.glassSource(state: HazeState?, zIndex: Float = 0f): Modifier =
 fun Modifier.glassSurface(cornerRadius: Dp = 0.dp, state: HazeState? = LocalGlassState.current): Modifier {
     if (!LocalGlassEnabled.current || state == null) return this
     val tint = glassTint()
+    val blur = LocalGlassBlur.current
     val base = if (LocalGlassOnBlack.current) Color.Black else MaterialTheme.colorScheme.background
-    val style = remember(cornerRadius, tint, base) {
+    val style = remember(cornerRadius, tint, base, blur) {
         // Colours and shapes scrolling underneath should show through, but not text that competes
         // with the bar's labels: a 12 dp blur with a thin tint sits between Regular's full diffusion
         // (content almost hidden) and Clear (titles over readable text).
@@ -103,7 +108,7 @@ fun Modifier.glassSurface(cornerRadius: Dp = 0.dp, state: HazeState? = LocalGlas
             // Opaque base: otherwise the sharp content under the glass shows through it.
             backgroundColor(base)
             tint(tint)
-            optics { copy(blurRadius = OpticalSizeValue.Fixed(12.dp)) }
+            optics { copy(blurRadius = OpticalSizeValue.Fixed(blur.dp)) }
             // Neutral tone. Regular lifts the light response (whitePoint 0.55) and darkens the dark
             // one (-0.22), which drew a visible band between an empty bar and the page under it.
             whitePoint(0f)
@@ -119,11 +124,12 @@ fun Modifier.glassSurface(cornerRadius: Dp = 0.dp, state: HazeState? = LocalGlas
 @ReadOnlyComposable
 fun glassTint(): Color {
     val colors = MaterialTheme.colorScheme
+    val frost = LocalGlassFrost.current
     return when {
         // The page's own colour: an empty bar then blends into the page (no band), while scans
         // scrolled underneath are muted enough for the labels to stay readable.
-        LocalGlassOnBlack.current -> Color.Black.copy(alpha = 0.62f)
-        else -> colors.background.copy(alpha = 0.62f)
+        LocalGlassOnBlack.current -> Color.Black.copy(alpha = frost)
+        else -> colors.background.copy(alpha = frost)
     }
 }
 
@@ -213,8 +219,10 @@ fun Modifier.glassBackground(base: Color): Modifier {
  * when the device or battery saver turns cross-window blur off; the usual dim stays.
  */
 @Composable
-fun BlurBehindWindow(radius: Dp = 28.dp, dimAmount: Float = 0.2f) {
+fun BlurBehindWindow(radius: Dp = Dp.Unspecified, dimAmount: Float = 0.2f) {
     if (!LocalGlassEnabled.current) return
+    // Dialogs blur the whole window behind them, so they follow the glass blur setting at ~2.3x.
+    val radius = if (radius == Dp.Unspecified) (LocalGlassBlur.current * 2.3f).dp else radius
     val view = LocalView.current
     val pixels = with(LocalDensity.current) { radius.roundToPx() }
     DisposableEffect(view, pixels) {
@@ -238,7 +246,9 @@ fun BlurBehindWindow(radius: Dp = 28.dp, dimAmount: Float = 0.2f) {
  * system theme, so pass the app's choice down.
  */
 @Composable
-internal fun ProvideGlass(enabled: Boolean, dark: Boolean, onBlack: Boolean, content: @Composable () -> Unit) {
+internal fun ProvideGlass(
+    enabled: Boolean, dark: Boolean, onBlack: Boolean, blur: Float, frost: Float, content: @Composable () -> Unit,
+) {
     val configuration = LocalConfiguration.current
     val night = configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
     val adjusted = if (!enabled || night == dark) configuration else remember(configuration, dark) {
@@ -250,6 +260,8 @@ internal fun ProvideGlass(enabled: Boolean, dark: Boolean, onBlack: Boolean, con
     CompositionLocalProvider(
         LocalGlassEnabled provides enabled,
         LocalGlassOnBlack provides (enabled && onBlack),
+        LocalGlassBlur provides blur,
+        LocalGlassFrost provides frost,
         LocalConfiguration provides adjusted,
         content = content,
     )

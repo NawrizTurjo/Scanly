@@ -134,6 +134,8 @@ fun ScanlyTheme(
     accent: AccentColor = AccentColor.BLUE,
     glass: Boolean = LocalGlassEnabled.current,
     customTheme: CustomTheme = CustomTheme(),
+    glassBlur: Float = LocalGlassBlur.current,
+    glassFrost: Float = LocalGlassFrost.current,
     content: @Composable () -> Unit,
 ) {
     val dark = when (themeMode) {
@@ -154,5 +156,5 @@ fun ScanlyTheme(
         motionScheme = MotionScheme.expressive(),
         shapes = scanlyShapes,
         typography = scanlyTypography,
-    ) { ProvideGlass(glass, dark, onBlack = dark && amoledBlack, content) }
+    ) { ProvideGlass(glass, dark, onBlack = dark && amoledBlack, glassBlur, glassFrost, content) }
 }

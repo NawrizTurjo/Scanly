@@ -74,6 +74,8 @@ class MainActivity : ComponentActivity() {
                 amoledBlack = settings.amoledBlack,
                 accent = settings.accent,
                 glass = settings.glass,
+                glassBlur = settings.glassBlur,
+                glassFrost = settings.glassFrost,
                 customTheme = settings.customTheme,
             ) {
                 val lightStatusBar = MaterialTheme.colorScheme.background.luminance() > 0.5f

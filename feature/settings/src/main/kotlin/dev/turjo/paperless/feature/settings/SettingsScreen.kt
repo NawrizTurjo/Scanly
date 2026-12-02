@@ -39,7 +39,15 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material3.Slider
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableFloatStateOf
 import dev.turjo.paperless.core.model.AUTO_CAPTURE_DELAYS_MS
+import dev.turjo.paperless.core.model.DEFAULT_GLASS_BLUR
+import dev.turjo.paperless.core.model.DEFAULT_GLASS_FROST
+import dev.turjo.paperless.core.model.MAX_GLASS_BLUR
+import dev.turjo.paperless.core.model.MAX_GLASS_FROST
+import dev.turjo.paperless.core.model.MIN_GLASS_FROST
 import dev.turjo.paperless.core.model.AppLock
 import dev.turjo.paperless.core.model.AutoCaptureSensitivity
 import dev.turjo.paperless.core.model.ThemeMode
@@ -77,8 +85,56 @@ fun SettingsScreen(
             val previewTime = remember { LocalDateTime.now() }
 
             UpdatesCard(updates)
-            SettingsGroup(R.drawable.ic_group_updates, R.string.updates) {
-                UpdatesSection(updates)
+            SettingsGroup(R.drawable.ic_group_appearance, R.string.appearance) {
+                SettingChoices(R.string.theme, ThemeMode.entries, settings.themeMode, viewModel::setThemeMode) {
+                    stringResource(when (it) {
+                        ThemeMode.SYSTEM -> R.string.theme_system
+                        ThemeMode.LIGHT -> R.string.theme_light
+                        ThemeMode.DARK -> R.string.theme_dark
+                    })
+                }
+                val amoledEnabled = settings.themeMode != ThemeMode.LIGHT
+                ListItem(
+                    supportingContent = { Text(stringResource(R.string.amoled_black_hint)) },
+                    trailingContent = {
+                        Switch(checked = settings.amoledBlack, onCheckedChange = null, enabled = amoledEnabled)
+                    },
+                    modifier = Modifier.toggleable(
+                        value = settings.amoledBlack,
+                        enabled = amoledEnabled,
+                        role = Role.Switch,
+                        onValueChange = viewModel::setAmoledBlack,
+                    ),
+                ) { Text(stringResource(R.string.amoled_black)) }
+                ListItem(
+                    supportingContent = { Text(stringResource(R.string.glass_effect_hint)) },
+                    trailingContent = { Switch(checked = settings.glass, onCheckedChange = null) },
+                    modifier = Modifier.toggleable(
+                        value = settings.glass,
+                        role = Role.Switch,
+                        onValueChange = viewModel::setGlass,
+                    ),
+                ) { Text(stringResource(R.string.glass_effect)) }
+                if (settings.glass) {
+                    GlassTuning(settings.glassBlur, settings.glassFrost, viewModel::setGlassLook)
+                }
+                ListItem(
+                    trailingContent = {
+                        Switch(checked = settings.dynamicColor, onCheckedChange = null)
+                    },
+                    modifier = Modifier.toggleable(
+                        value = settings.dynamicColor,
+                        role = Role.Switch,
+                        onValueChange = viewModel::setDynamicColor,
+                    ),
+                ) { Text(stringResource(R.string.dynamic_color)) }
+                AccentChoices(
+                    settings.accent,
+                    custom = settings.customTheme,
+                    enabled = !settings.dynamicColor,
+                    onSelect = viewModel::setAccent,
+                    onCustom = viewModel::setCustomTheme,
+                )
             }
             SettingsGroup(R.drawable.ic_group_scanning, R.string.scanning) {
                 OutlinedTextField(
@@ -164,6 +220,7 @@ fun SettingsScreen(
             }
             StorageSettings(settings.shrinkOriginalsAfterDays, viewModel::setShrinkOriginalsAfterDays)
 
+            BackupSettings()
             SettingsGroup(R.drawable.ic_group_security, R.string.security) {
                 val keyguard = LocalContext.current.getSystemService(KeyguardManager::class.java)
                 var showCredentialMessage by rememberSaveable { mutableStateOf(false) }
@@ -212,54 +269,8 @@ fun SettingsScreen(
                 }
 
             }
-            BackupSettings()
-            SettingsGroup(R.drawable.ic_group_appearance, R.string.appearance) {
-                SettingChoices(R.string.theme, ThemeMode.entries, settings.themeMode, viewModel::setThemeMode) {
-                    stringResource(when (it) {
-                        ThemeMode.SYSTEM -> R.string.theme_system
-                        ThemeMode.LIGHT -> R.string.theme_light
-                        ThemeMode.DARK -> R.string.theme_dark
-                    })
-                }
-                val amoledEnabled = settings.themeMode != ThemeMode.LIGHT
-                ListItem(
-                    supportingContent = { Text(stringResource(R.string.amoled_black_hint)) },
-                    trailingContent = {
-                        Switch(checked = settings.amoledBlack, onCheckedChange = null, enabled = amoledEnabled)
-                    },
-                    modifier = Modifier.toggleable(
-                        value = settings.amoledBlack,
-                        enabled = amoledEnabled,
-                        role = Role.Switch,
-                        onValueChange = viewModel::setAmoledBlack,
-                    ),
-                ) { Text(stringResource(R.string.amoled_black)) }
-                ListItem(
-                    supportingContent = { Text(stringResource(R.string.glass_effect_hint)) },
-                    trailingContent = { Switch(checked = settings.glass, onCheckedChange = null) },
-                    modifier = Modifier.toggleable(
-                        value = settings.glass,
-                        role = Role.Switch,
-                        onValueChange = viewModel::setGlass,
-                    ),
-                ) { Text(stringResource(R.string.glass_effect)) }
-                ListItem(
-                    trailingContent = {
-                        Switch(checked = settings.dynamicColor, onCheckedChange = null)
-                    },
-                    modifier = Modifier.toggleable(
-                        value = settings.dynamicColor,
-                        role = Role.Switch,
-                        onValueChange = viewModel::setDynamicColor,
-                    ),
-                ) { Text(stringResource(R.string.dynamic_color)) }
-                AccentChoices(
-                    settings.accent,
-                    custom = settings.customTheme,
-                    enabled = !settings.dynamicColor,
-                    onSelect = viewModel::setAccent,
-                    onCustom = viewModel::setCustomTheme,
-                )
+            SettingsGroup(R.drawable.ic_group_updates, R.string.updates) {
+                UpdatesSection(updates)
             }
             SettingsGroup(R.drawable.ic_group_about, R.string.about) {
                 ListItem(
@@ -316,5 +327,34 @@ internal fun <T> SettingChoices(
                 label = { Text(label(choice)) },
             )
         }
+    }
+}
+
+
+/** Blur and frost sliders for the glass look, with a reset to the defaults. */
+@Composable
+private fun GlassTuning(blur: Float, frost: Float, onChange: (Float, Float) -> Unit) {
+    // Local values keep the thumbs smooth while dragging; the setting is saved on release.
+    var shownBlur by remember(blur) { mutableFloatStateOf(blur) }
+    var shownFrost by remember(frost) { mutableFloatStateOf(frost) }
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        Text(stringResource(R.string.glass_blur), style = MaterialTheme.typography.bodyLarge)
+        Slider(
+            value = shownBlur,
+            onValueChange = { shownBlur = it },
+            onValueChangeFinished = { onChange(shownBlur, shownFrost) },
+            valueRange = 0f..MAX_GLASS_BLUR,
+        )
+        Text(stringResource(R.string.glass_frost), style = MaterialTheme.typography.bodyLarge)
+        Slider(
+            value = shownFrost,
+            onValueChange = { shownFrost = it },
+            onValueChangeFinished = { onChange(shownBlur, shownFrost) },
+            valueRange = MIN_GLASS_FROST..MAX_GLASS_FROST,
+        )
+        TextButton(
+            onClick = { onChange(DEFAULT_GLASS_BLUR, DEFAULT_GLASS_FROST) },
+            enabled = blur != DEFAULT_GLASS_BLUR || frost != DEFAULT_GLASS_FROST,
+        ) { Text(stringResource(R.string.glass_reset)) }
     }
 }

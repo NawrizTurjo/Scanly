@@ -22,6 +22,9 @@ import dev.turjo.paperless.core.model.CustomTheme
 import dev.turjo.paperless.core.model.ThemeColor
 import dev.turjo.paperless.core.model.ThemeMode
 import dev.turjo.paperless.core.model.UserSettings
+import dev.turjo.paperless.core.model.MAX_GLASS_BLUR
+import dev.turjo.paperless.core.model.MAX_GLASS_FROST
+import dev.turjo.paperless.core.model.MIN_GLASS_FROST
 import dev.turjo.paperless.core.model.OcrLanguage
 import dev.turjo.paperless.core.model.NEW_SCAN_FILTERS
 import dev.turjo.paperless.core.model.PageFilter
@@ -37,6 +40,7 @@ interface SettingsRepository {
     suspend fun setDynamicColor(enabled: Boolean)
     suspend fun setAmoledBlack(enabled: Boolean)
     suspend fun setGlass(enabled: Boolean)
+    suspend fun setGlassLook(blur: Float, frost: Float) {}
     suspend fun setShrinkOriginalsAfterDays(days: Int?)
     suspend fun setOcrOnlyWhileCharging(enabled: Boolean)
     suspend fun setAccent(accent: AccentColor)
@@ -83,6 +87,8 @@ class DataStoreSettingsRepository internal constructor(
                 dynamicColor = preferences[DYNAMIC_COLOR] ?: true,
                 amoledBlack = preferences[AMOLED_BLACK] ?: defaults.amoledBlack,
                 glass = preferences[GLASS] ?: defaults.glass,
+                glassBlur = (preferences[GLASS_BLUR] ?: defaults.glassBlur).coerceIn(0f, MAX_GLASS_BLUR),
+                glassFrost = (preferences[GLASS_FROST] ?: defaults.glassFrost).coerceIn(MIN_GLASS_FROST, MAX_GLASS_FROST),
                 accent = AccentColor.entries.find { it.name == preferences[ACCENT] } ?: defaults.accent,
                 customTheme = CustomTheme(
                     main = ThemeColor(
@@ -134,6 +140,13 @@ class DataStoreSettingsRepository internal constructor(
 
     override suspend fun setGlass(enabled: Boolean) {
         dataStore.edit { it[GLASS] = enabled }
+    }
+
+    override suspend fun setGlassLook(blur: Float, frost: Float) {
+        dataStore.edit {
+            it[GLASS_BLUR] = blur.coerceIn(0f, MAX_GLASS_BLUR)
+            it[GLASS_FROST] = frost.coerceIn(MIN_GLASS_FROST, MAX_GLASS_FROST)
+        }
     }
 
     override suspend fun setCustomTheme(theme: CustomTheme) {
@@ -205,6 +218,8 @@ class DataStoreSettingsRepository internal constructor(
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val AMOLED_BLACK = booleanPreferencesKey("amoled_black")
         val GLASS = booleanPreferencesKey("glass")
+        val GLASS_BLUR = floatPreferencesKey("glass_blur")
+        val GLASS_FROST = floatPreferencesKey("glass_frost")
         val shrinkAges = setOf(30, 90, 365)
         val SHRINK_ORIGINALS_AFTER_DAYS = intPreferencesKey("shrink_originals_after_days")
         val OCR_ONLY_CHARGING = booleanPreferencesKey("ocr_only_charging")

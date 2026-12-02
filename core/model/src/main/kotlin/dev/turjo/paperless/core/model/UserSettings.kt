@@ -49,7 +49,17 @@ data class UserSettings(
     val defaultScanDeskew: Boolean = true,
     /** Optional glass look on top of the chosen colours. */
     val glass: Boolean = false,
+    /** Glass blur radius in dp (0 shows content sharp through the glass). */
+    val glassBlur: Float = DEFAULT_GLASS_BLUR,
+    /** How strongly glass is frosted with the page colour, 0 (clear) to 1 (solid). */
+    val glassFrost: Float = DEFAULT_GLASS_FROST,
 )
+
+const val DEFAULT_GLASS_BLUR = 12f
+const val DEFAULT_GLASS_FROST = 0.62f
+const val MAX_GLASS_BLUR = 32f
+const val MIN_GLASS_FROST = 0.2f
+const val MAX_GLASS_FROST = 0.95f
 
 private val autoNameDate = DateTimeFormatter.ofPattern("uuuu-MM-dd", Locale.ROOT)
 private val autoNameTime = DateTimeFormatter.ofPattern("HH.mm", Locale.ROOT)

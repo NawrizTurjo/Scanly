@@ -69,6 +69,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { repository.setGlass(enabled) }
     }
 
+    fun setGlassLook(blur: Float, frost: Float) {
+        viewModelScope.launch { repository.setGlassLook(blur, frost) }
+    }
+
     fun setAccent(accent: AccentColor) {
         viewModelScope.launch { repository.setAccent(accent) }
     }
