@@ -9,8 +9,10 @@ name: Release
 #   Scanly-<version>-arm64.apk and Scanly-<version>-from-<installed version>.patch
 # A release that already exists is never touched: the workflow stops instead of replacing assets.
 #
-# "Run workflow" with a version builds and signs everything but only keeps it as a workflow artifact
-# (a dry run: nothing is published, no tag is created).
+# "Run workflow" (from main only) with a version builds and signs everything but only keeps it as a
+# workflow artifact (a dry run: nothing is published, no tag is created).
+#
+# Actions are pinned to commit SHAs; the comment names the tag each one was taken from.
 on:
   push:
     tags:
@@ -25,8 +27,9 @@ on:
 permissions:
   contents: read
 
+# One release at a time. Dry runs have their own group so they never queue a real release away.
 concurrency:
-  group: release
+  group: release-${{ github.event_name }}
   cancel-in-progress: false
 
 env:
@@ -41,19 +44,34 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
-      - name: Check the version
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the ref and the version
         id: version
         run: |
           version="${VERSION#v}"
-          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-nightly\.[1-8])?$ ]]; then
-            echo "Version '$version' must look like 2.1.0 or 2.1.0-nightly.3 (nightly 1 to 8)"; exit 1
+          # Canonical numbers only (no leading zeros), minor and patch below 100, nightly 1 to 8.
+          if ! [[ "$version" =~ ^(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)(-nightly\.[1-8])?$ ]]; then
+            echo "Version '$version' must look like 2.1.0 or 2.1.0-nightly.3 (minor and patch below 100, nightly 1 to 8)"; exit 1
+          fi
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            [ "$GITHUB_REF" = refs/heads/main ] || { echo "Dry runs start from main only"; exit 1; }
+          else
+            # A release tag must sit on main, and must carry the version it names.
+            git fetch --no-tags origin main
+            git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
+              || { echo "Tag $VERSION is not on main; release from main only"; exit 1; }
+            committed=$(grep '^versionName=' gradle/version.properties | cut -d= -f2 | tr -d '\r')
+            [ "$committed" = "$version" ] \
+              || { echo "gradle/version.properties says '$committed' but the tag says '$version'; use scripts/release/new-release.sh"; exit 1; }
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           if [[ "$version" == *-nightly.* ]]; then echo "prerelease=true" >> "$GITHUB_OUTPUT"; else echo "prerelease=false" >> "$GITHUB_OUTPUT"; fi
 
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: 21
@@ -64,7 +82,7 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             "platforms;android-37.1" "build-tools;37.0.0" "ndk;30.0.16248370"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
       - run: chmod +x gradlew
 
@@ -79,19 +97,21 @@ jobs:
           KEY_PASSWORD: ${{ secrets.SCANLY_KEY_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then echo "The signing secrets are not set"; exit 1; fi
+          umask 077
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/scanly.keystore"
+          # Java properties treat a backslash as an escape, so double any in the values.
+          esc() { printf '%s' "${1//\\/\\\\}"; }
           {
             echo "storeFile=$RUNNER_TEMP/scanly.keystore"
-            echo "storePassword=$KEYSTORE_PASSWORD"
-            echo "keyAlias=$KEY_ALIAS"
-            echo "keyPassword=$KEY_PASSWORD"
+            echo "storePassword=$(esc "$KEYSTORE_PASSWORD")"
+            echo "keyAlias=$(esc "$KEY_ALIAS")"
+            echo "keyPassword=$(esc "$KEY_PASSWORD")"
           } > keystore.properties
 
       - name: Build the release APK
-        run: ./gradlew --console=plain :app:assembleRelease -Pscanly.versionName="${{ steps.version.outputs.version }}"
+        run: ./gradlew --console=plain --no-configuration-cache :app:assembleRelease -Pscanly.versionName="${{ steps.version.outputs.version }}"
 
       - name: Verify the APK
-        id: apk
         run: |
           version="${{ steps.version.outputs.version }}"
           build_tools="$ANDROID_HOME/build-tools/37.0.0"
@@ -99,16 +119,24 @@ jobs:
           mkdir -p release-assets
           cp "$src" "release-assets/Scanly-$version-arm64.apk"
           apk="release-assets/Scanly-$version-arm64.apk"
-          "$build_tools/aapt2" dump badging "$apk" | head -1
-          "$build_tools/aapt2" dump badging "$apk" | head -1 | grep -q "versionName='$version'" \
-            || { echo "versionName in the APK is not $version"; exit 1; }
+          badging=$("$build_tools/aapt2" dump badging "$apk" | head -1)
+          echo "$badging"
+          echo "$badging" | grep -q "versionName='$version'" || { echo "versionName in the APK is not $version"; exit 1; }
+          # versionCode = (major*10000 + minor*100 + patch) * 10 + stage (nightly N, or 9 for stable); see AndroidConventions.kt
+          core="${version%%-*}"; IFS=. read -r major minor patch <<< "$core"
+          stage=9; [[ "$version" == *-nightly.* ]] && stage="${version##*.}"
+          expected=$(( (major * 10000 + minor * 100 + patch) * 10 + stage ))
+          echo "$badging" | grep -q "versionCode='$expected'" || { echo "versionCode in the APK is not $expected"; exit 1; }
           "$build_tools/apksigner" verify --print-certs "$apk" | grep "certificate SHA-256"
           if "$build_tools/apksigner" verify --print-certs "$apk" | grep -qi "Android Debug"; then
             echo "The APK is signed with the debug key"; exit 1
           fi
-          rm -f keystore.properties "$RUNNER_TEMP/scanly.keystore"
 
-      - uses: actions/upload-artifact@v4
+      - name: Remove the signing key
+        if: always()
+        run: rm -f keystore.properties "$RUNNER_TEMP/scanly.keystore"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: apk
           path: release-assets/*.apk
@@ -126,14 +154,16 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       VERSION_OUT: ${{ needs.build.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: apk
           path: release-assets
 
-      - run: pip install bsdiff4
+      - run: pip install bsdiff4==1.4.4
 
       - name: Patches from the supported base releases
         run: |
@@ -144,7 +174,7 @@ jobs:
       - name: Checksums
         run: cd release-assets && sha256sum Scanly-* > SHA256SUMS.txt && cat SHA256SUMS.txt
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release-assets
           path: release-assets/
@@ -156,20 +186,36 @@ jobs:
     needs: [build, patches]
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 45
     permissions:
       contents: write
+      actions: read
     env:
       GH_TOKEN: ${{ github.token }}
       VERSION_OUT: ${{ needs.build.outputs.version }}
       PRERELEASE: ${{ needs.build.outputs.prerelease }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: release-assets
           path: release-assets
+
+      - name: Wait for CI on this commit
+        run: |
+          # Nothing is published from a commit whose build, lint or guard checks are red or still running.
+          for i in $(seq 1 60); do
+            result=$(gh run list --repo "${{ github.repository }}" --workflow ci.yml --commit "$GITHUB_SHA" \
+              --json status,conclusion --jq '[.[]|select(.status=="completed")|.conclusion]|if index("success") then "success" elif length>0 then "failed" else "pending" end')
+            echo "CI for $GITHUB_SHA: $result"
+            [ "$result" = success ] && exit 0
+            [ "$result" = failed ] && { echo "CI failed for this commit; not publishing"; exit 1; }
+            sleep 30
+          done
+          echo "CI did not finish in time; not publishing"; exit 1
 
       - name: Create the release
         run: |
@@ -183,9 +229,15 @@ jobs:
           # Created as a draft first, so the updater never sees a release with missing assets.
           gh release create "$tag" release-assets/* --draft --verify-tag --title "$title" "${notes_args[@]}" \
             $( [ "$PRERELEASE" = true ] && echo --prerelease )
+          # Every local file must be attached, with the same size, before anyone can see the release.
+          gh release view "$tag" --json assets --jq '.assets[]|"\(.name) \(.size)"' | sort > "$RUNNER_TEMP/remote.txt"
+          ( cd release-assets && for f in *; do echo "$f $(stat -c %s "$f")"; done ) | sort > "$RUNNER_TEMP/local.txt"
+          if ! diff "$RUNNER_TEMP/local.txt" "$RUNNER_TEMP/remote.txt"; then
+            echo "The uploaded assets do not match the build. The draft $tag stays unpublished: delete it and release the next version."; exit 1
+          fi
           if [ "$PRERELEASE" = true ]; then
             gh release edit "$tag" --draft=false --prerelease
             echo "Published $tag as a pre-release."
           else
-            echo "::notice::$tag is a draft. Check the assets, then press Publish release."
+            echo "::notice::$tag is a draft with all assets checked. Press Publish release."
           fi

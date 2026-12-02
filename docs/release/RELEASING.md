@@ -22,20 +22,27 @@ bash scripts/release/new-release.sh 2.1.0-nightly.1
 gh run watch
 ```
 
-The script refuses a dirty tree, a branch other than `main`, and a tag that already exists. It bumps
-`gradle/version.properties`, commits, tags and pushes. For a dry run that publishes nothing, run the
+The script refuses a dirty tree, a branch other than `main`, a local `main` that differs from `origin/main`, and a tag that already exists
+(locally or on GitHub). It bumps `gradle/version.properties`, commits, tags and pushes both in one atomic push. For a dry run that publishes nothing, run the
 **Release** workflow by hand (Actions > Release > Run workflow) with a version: it builds, signs and patches
 everything and keeps the files as a workflow artifact for two weeks.
 
 ## What the pipeline does
 
-1. **Build and sign.** Unit tests, then `assembleRelease` with the key from the repository secrets. The job checks
-   the version inside the APK, refuses a debug-signed APK and deletes the key file before it ends.
-2. **Patches.** `scripts/release/make_patches.py` downloads the published APKs of the supported base releases,
-   checks that each one has the same signing certificate as the new APK, builds a delta patch for each and proves
-   it by rebuilding the new APK byte for byte.
-3. **Publish.** The release is created as a draft with every asset attached, then published (nightly) or left for you (stable).
-   A release that already exists stops the workflow: published tags and assets are never replaced.
+1. **Check the ref and the version.** A release tag must sit on `main`, carry a canonical version (no leading zeros, minor and
+   patch below 100, nightly 1 to 8) and match `gradle/version.properties`. A manual dry run must start from `main`.
+2. **Build and sign.** Unit tests, then `assembleRelease` with the key from the repository secrets. The job checks the version
+   name and the version code inside the APK, refuses a debug-signed APK, and deletes the key files at the end even on failure.
+3. **Patches.** `scripts/release/make_patches.py` downloads the published APKs of the supported base releases, checks that each
+   one has the same signing certificate as the new APK (a mismatch stops the release), builds a delta patch for each and proves it
+   by rebuilding the new APK byte for byte. A base release without the exact APK asset is skipped and its users take the full APK.
+4. **Publish.** The job waits for CI to pass on the same commit, then creates the release as a draft with every asset attached,
+   compares the uploaded names and sizes with the build, and only then publishes (nightly) or leaves the draft for you (stable).
+   A release that already exists stops the workflow: published tags and assets are never replaced. If the asset check fails the
+   draft stays unpublished; delete it and release the next version.
+
+All actions are pinned to commit SHAs (Dependabot proposes updates monthly) and `bsdiff4` to an exact version. The Gradle
+distribution is pinned by SHA-256 in `gradle/wrapper/gradle-wrapper.properties`.
 
 ## Supported upgrade paths
 

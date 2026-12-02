@@ -1,0 +1,36 @@
+# Test matrix (2.1 cycle)
+
+How each area was checked. **Unit** = JVM tests in the Gradle gate. **Emulator** = driven by hand on the Pixel 8 Pro API 37 emulator
+with uiautomator and screenshots. **Static** = an independent Codex review of the source (not a run). **Phone** = needs the owner's phone.
+A row says only what was done; nothing here is claimed for a real camera or real providers.
+
+| Area | Check | Result |
+|---|---|---|
+| ID card: filter edit of a side | Emulator, before and after the fixes | The merged sheet followed the edit |
+| ID card: crop edit (Full) of a side | Emulator | The merged sheet followed the edit |
+| ID card: delete a side | Emulator, then unit | Found stale (old sheet kept both cards). Fixed; the sheet now rebuilds with the remaining side. Unit tests: stale hash, older-than-sides repair, refresh after delete |
+| ID card: non-card-shaped crop | Unit (fit-inside) | Keeps proportions; card-shaped crops fill the slot as before |
+| ID card: split across saved groups | Static | Reported as a way to detach a sheet; save now refuses such a split. Not run on the emulator |
+| ID card: sheet shows updating while a side renders | Compile only; static review | No test and not observed: a render on the emulator finishes too fast to see the state |
+| Tab state (scroll, back) | Emulator | Settings scroll position kept across a trip to Home; back from Settings and Reader goes Home; back on Home leaves the app |
+| Settings order and glass sliders | Emulator screenshot | Appearance first; sliders appear with Glass on. Extreme slider values not judged visually |
+| Merge PDFs | Emulator | 15 + 6 pages merged into 21; Choose PDFs again and Merge PDFs labels present; opens in Reader |
+| Reader: password-protected PDF | Emulator | Unlock dialog; wrong password stays open with an error; right password opens the PDF |
+| Reader: scrubber, lock tap, search empty state | Unit/compile only | Not exercised by hand |
+| Export: dismissal while running, stale-pixel refusal | Unit (stale refusal); sheet dismissal not exercised | Partial |
+| Images to PDF with EXIF orientation 2 to 8 | Not tested | Fix merged without the planned eight-orientation test. **Needs an eight-orientation check** |
+| PDF metadata and XMP | Unit | Info edit drops the stale XMP packet |
+| Single-page share isolation | Unit | Two shares with the same name keep their own bytes |
+| Auto-capture after a short outline loss | Unit (state machine) | A nearly identical next sheet is captured; a sheet that stays in view is captured once. Needs phone |
+| Updater: patch result validation | Compile; existing tests | No fake for the install path. Pipeline output checked in the dry run below |
+| Release pipeline | GitHub Actions dry run (workflow_dispatch) | Built and signed with the owner's key (certificate matches the published releases), version and signature checks passed, 3 patches of 1.3 to 1.5 MB built and verified by round trip, nothing published |
+| Imaging parity (scan output identical) | Instrumented suite on the emulator after the deskew change | Passed |
+| Scan speed baseline (12 MP page, x86_64 emulator) | ScanSpeedTest | Full detection 1.8 to 2.1 s; refine from a live hint 0.12 s; render 0.45 to 0.85 s |
+| Unit gate | `./gradlew assembleDebug testDebugUnitTest lint` locally and in CI | Green |
+
+## Not tested at all in this cycle
+
+Real camera behaviour, auto-capture timing, flash, book and whiteboard modes, batch scanning on a phone; image import of HEIC, WebP and
+mirrored-EXIF files; backup and restore with damaged assets; external-PDF overwrite and process death; very large PDFs on a low-memory device;
+TalkBack; the updater installing a real patch on a phone. The reliability audit lists each with a reproduction in
+[audits/reliability-audit.md](audits/reliability-audit.md).

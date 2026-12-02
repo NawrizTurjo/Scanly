@@ -6,7 +6,7 @@ Usage:
 
 Which patches (the "supported upgrade paths"): from the newest KEEP published releases below the new
 version, plus the newest published stable release below it. Everyone else gets the full APK, which the
-updater always falls back to. A patch is skipped when it is not clearly smaller than the APK.
+updater always falls back to. A patch is skipped when it is not clearly smaller than the APK, and a base without the exact APK asset is skipped.
 
 Each base APK is downloaded from its published release (a patch only applies to those exact bytes), and
 its signing certificate must match the new APK, or the script stops: an update across two keys cannot install.
@@ -105,10 +105,19 @@ def main() -> None:
     for base in bases:
         tag = f"v{base}"
         old_apk = work / f"Scanly-{base}-arm64.apk"
-        subprocess.run(
+        # An older release without the exact APK name (an early build, an upload that failed) just gets no
+        # patch; its users take the full APK. A certificate mismatch below is different and stops the release.
+        listed = json.loads(gh("release", "view", tag, "--repo", args.repo, "--json", "assets"))["assets"]
+        if old_apk.name not in {asset["name"] for asset in listed}:
+            print(f"skipping base {base}: the release has no {old_apk.name}")
+            continue
+        download = subprocess.run(
             ["gh", "release", "download", tag, "--repo", args.repo, "--pattern", old_apk.name, "--dir", str(work)],
-            check=True,
+            capture_output=True, text=True,
         )
+        if download.returncode != 0 or not old_apk.is_file():
+            print(f"skipping base {base}: download failed ({download.stderr.strip()[:200]})")
+            continue
         if certificate(args.apksigner, old_apk) != new_cert:
             raise SystemExit(f"{old_apk.name} is signed with a different certificate; users could not install this update")
         patch = args.out / f"Scanly-{args.version}-from-{base}.patch"
