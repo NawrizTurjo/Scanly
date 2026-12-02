@@ -52,6 +52,7 @@ data class ReaderUiState(
     val document: PdfDocumentHandle? = null,
     val openError: ReaderError? = null,
     val notice: ReaderError? = null,
+    val unlockError: Boolean = false,
 ) {
     val activeTab: TabState? get() = tabs.firstOrNull { it.tabId == activeTabId }
 }
@@ -66,9 +67,14 @@ class ReaderViewModel @Inject constructor(
     private val outlineFiles: ReaderOutlineFiles? = null,
     private val annotationRepository: AnnotationRepository? = null,
     private val annotationFiles: ReaderAnnotationFiles? = null,
+    private val unlockFiles: ReaderUnlockFiles? = null,
 ) : ViewModel() {
     private val state = MutableStateFlow(ReaderUiState())
     val uiState = state.asStateFlow()
+    internal var unlockAction: suspend (PdfKey, String) -> PdfKey = { key, password -> requireNotNull(unlockFiles).unlock(key, password) }
+    internal var openUnlocked: suspend (PdfKey) -> PdfDocumentHandle = { requireNotNull(unlockFiles).open(it) }
+    internal var releaseUnlocked: (PdfKey) -> Unit = { unlockFiles?.release(it) }
+    private val unlockedKeys = mutableMapOf<String, PdfKey>()
     private val pendingStartTools = mutableStateMapOf<String, PdfStartTool>()
     internal val annotationLayers = mutableStateMapOf<String, AnnotationLayer>()
     internal var annotationPrompt by mutableStateOf<AnnotationPrompt?>(null)
@@ -112,9 +118,11 @@ class ReaderViewModel @Inject constructor(
             }.distinctUntilChanged().collectLatest { selected ->
                 if (selected == null) return@collectLatest
                 val (revision, id, key) = selected
+                val isUnlocked = id in unlockedKeys
+                val sessionKey = unlockedKeys[id] ?: key
                 try {
                     observeAnnotations(id, key)
-                    val document = sessions.open(key)
+                    val document = if (isUnlocked) openUnlocked(sessionKey) else sessions.open(sessionKey)
                     if (state.value.selectionRevision != revision) return@collectLatest
                     require(document.pageCount > 0)
                     val current = state.value
@@ -136,7 +144,7 @@ class ReaderViewModel @Inject constructor(
                         )
                     }
                 } finally {
-                    sessions.release(key)
+                    if (isUnlocked) releaseUnlocked(sessionKey) else sessions.release(sessionKey)
                 }
             }
         }
@@ -188,6 +196,30 @@ class ReaderViewModel @Inject constructor(
         val tab = TabState(UUID.randomUUID().toString(), key, title ?: recent?.title ?: "PDF", page ?: recent?.lastPage ?: 0)
         if (startTool != null) pendingStartTools[tab.tabId] = startTool
         select(current.tabs + tab, tab.tabId)
+    }
+
+    internal suspend fun unlock(password: String): Boolean {
+        val tab = state.value.activeTab ?: return false
+        if (state.value.openError != ReaderError.ENCRYPTED) return false
+        return try {
+            val key = unlockAction(tab.pdfKey, password)
+            if (state.value.activeTabId != tab.tabId) return false
+            unlockedKeys[tab.tabId] = key
+            select(state.value.tabs, tab.tabId)
+            true
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: dev.turjo.paperless.core.pdf.tools.ToolError.Encrypted) {
+            state.value = state.value.copy(unlockError = true)
+            false
+        } catch (_: Exception) {
+            state.value = state.value.copy(notice = ReaderError.OPEN)
+            false
+        }
+    }
+
+    internal fun clearUnlockError() {
+        state.value = state.value.copy(unlockError = false)
     }
 
     fun openExternal(uri: Uri, title: String) {
@@ -266,6 +298,7 @@ class ReaderViewModel @Inject constructor(
         val index = current.tabs.indexOfFirst { it.tabId == id }
         if (index < 0) return
         releaseAnnotations(id)
+        unlockedKeys.remove(id)
         searches.remove(id)
         crops.remove(id)
         drafts.remove(id)
@@ -492,6 +525,7 @@ class ReaderViewModel @Inject constructor(
             activeTabId = activeId,
             document = null,
             openError = null,
+            unlockError = false,
         )
     }
 

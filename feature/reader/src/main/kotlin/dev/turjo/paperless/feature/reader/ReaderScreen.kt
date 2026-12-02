@@ -96,6 +96,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
@@ -124,6 +126,44 @@ fun ReaderScreen(
 ) {
     val viewModel: ReaderViewModel = hiltViewModel()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var unlockDialog by remember(state.activeTabId) { mutableStateOf(false) }
+    var password by remember(state.activeTabId, unlockDialog) { mutableStateOf("") }
+    var showPassword by remember(unlockDialog) { mutableStateOf(false) }
+    var unlocking by remember(unlockDialog) { mutableStateOf(false) }
+    val unlockScope = rememberCoroutineScope()
+    if (unlockDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!unlocking) unlockDialog = false },
+            title = { Text(stringResource(R.string.reader_unlock_title)) },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it; viewModel.clearUnlockError() },
+                        label = { Text(stringResource(R.string.reader_password)) },
+                        visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        trailingIcon = { TextButton(onClick = { showPassword = !showPassword }) {
+                            Text(stringResource(if (showPassword) R.string.reader_hide else R.string.reader_show))
+                        } },
+                        singleLine = true,
+                        isError = state.unlockError,
+                    )
+                    if (state.unlockError) Text(stringResource(R.string.reader_wrong_password), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = { TextButton(enabled = !unlocking, onClick = {
+                unlocking = true
+                unlockScope.launch {
+                    if (viewModel.unlock(password)) unlockDialog = false
+                    unlocking = false
+                }
+            }) { Text(stringResource(R.string.reader_unlock)) } },
+            dismissButton = { TextButton(enabled = !unlocking, onClick = { unlockDialog = false; viewModel.clearUnlockError() }) {
+                Text(stringResource(android.R.string.cancel))
+            } },
+        )
+    }
     val consumed by rememberUpdatedState(onOpenRequestConsumed)
     LaunchedEffect(openRequest, openRequestStartTool) {
         if (openRequest != null) {
@@ -295,10 +335,14 @@ fun ReaderScreen(
             when {
                 state.restoring -> CircularProgressIndicator()
                 tab == null -> EmptyReader(state.recent, pagePadding, pickPdf, viewModel::openRecent)
-                openError != null -> Text(
-                    stringResource(openError.messageResource),
-                    Modifier.padding(24.dp),
-                )
+                openError != null -> Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(openError.messageResource))
+                    if (openError == ReaderError.ENCRYPTED) {
+                        TextButton(onClick = { viewModel.clearUnlockError(); unlockDialog = true }) {
+                            Text(stringResource(R.string.reader_unlock))
+                        }
+                    }
+                }
                 document == null -> CircularProgressIndicator()
                 else -> {
                     val primary: @Composable (((Boolean) -> Unit)?) -> Unit = { onTagScroll ->

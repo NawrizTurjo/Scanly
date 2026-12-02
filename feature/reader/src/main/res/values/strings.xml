@@ -60,4 +60,10 @@
     <string name="signature_remove_placement">Remove signature</string>
     <string name="signature_edit_hint">Tap a signature to select it. Drag to move or pinch to resize.</string>
     <string name="signature_place_hint">Tap the page to place the signature.</string>
+    <string name="reader_unlock">Unlock</string>
+    <string name="reader_unlock_title">Unlock this PDF</string>
+    <string name="reader_password">Password</string>
+    <string name="reader_wrong_password">Wrong password.</string>
+    <string name="reader_show">Show</string>
+    <string name="reader_hide">Hide</string>
 </resources>

@@ -69,6 +69,32 @@ class ReaderViewModelTest {
     }
 
     @Test
+    fun unlockKeepsWrongPasswordErrorAndOpensCopyOnSuccess() = runTest(dispatcher) {
+        val original = pdf(0)
+        val copy = pdf(1)
+        sessions.failures[original] = PdfOpenException.Encrypted(SecurityException())
+        val vm = newViewModel()
+        vm.unlockAction = { _, password ->
+            if (password != "correct") throw dev.turjo.paperless.core.pdf.tools.ToolError.Encrypted()
+            copy
+        }
+        vm.openUnlocked = { sessions.open(it) }
+        vm.releaseUnlocked = { sessions.release(it) }
+        vm.open(original, "Locked", page = 3)
+        runCurrent()
+        assertFalse(vm.unlock("wrong"))
+        assertEquals(ReaderError.ENCRYPTED, vm.uiState.value.openError)
+        assertTrue(vm.uiState.value.unlockError)
+        assertTrue(vm.unlock("correct"))
+        runCurrent()
+        assertNull(vm.uiState.value.openError)
+        assertNotNull(vm.uiState.value.document)
+        assertEquals(original, vm.uiState.value.activeTab?.pdfKey)
+        assertEquals("Locked", vm.uiState.value.activeTab?.title)
+        assertEquals(3, vm.uiState.value.activeTab?.page)
+    }
+
+    @Test
     fun eightTabsKeepIndependentStateWhenSwitchingAndClosing() = runTest(dispatcher) {
         val vm = newViewModel()
         repeat(8) { index ->
