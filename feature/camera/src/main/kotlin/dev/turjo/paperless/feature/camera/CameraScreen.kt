@@ -435,7 +435,7 @@ fun CameraScreen(
     if (state.chooseIdSide) {
         val enabled = !state.capturing && !state.importing && !state.closing
         AlertDialog(
-            onDismissRequest = model::finishId,
+            onDismissRequest = {},
             title = { Text(stringResource(R.string.camera_id_sides_captured, state.idSideIds.size)) },
             confirmButton = {
                 Button(model::finishId, enabled = enabled) { Text(stringResource(R.string.camera_id_done)) }
@@ -491,6 +491,11 @@ fun CameraScreen(
                     }
                 },
                 confirmButton = {},
+                dismissButton = {
+                    TextButton(onClick = model::continueScan, enabled = !state.closing) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                },
             )
         }
     }

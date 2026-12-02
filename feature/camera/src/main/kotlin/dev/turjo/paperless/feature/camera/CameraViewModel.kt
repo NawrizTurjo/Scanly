@@ -414,10 +414,7 @@ internal class CameraViewModel internal constructor(
 
     fun close() {
         val current = state.value
-        if (current.chooseIdSide) {
-            finishId()
-            return
-        }
+        if (current.chooseIdSide) return
         if (initializationFailed || (!current.closing && (current.pendingScan != null || !current.ready))) {
             eventChannel.trySend(CameraEvent.Close)
             return

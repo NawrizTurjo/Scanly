@@ -178,11 +178,20 @@ class UpdatesViewModel(private val app: Application) : AndroidViewModel(app) {
                     // A patch rebuilds the APK from the installed one, so only the changes download.
                     // Anything wrong with it (missing, damaged, different installed build) falls back
                     // to the full APK.
+                    fun validateApk() {
+                        val manager = app.packageManager
+                        val archive = manager.getPackageArchiveInfo(file.path, 0)
+                        val installed = manager.getPackageInfo(app.packageName, 0)
+                        if (file.length() != release.size || archive?.packageName != app.packageName ||
+                            archive.longVersionCode <= installed.longVersionCode
+                        ) throw UpdateException(R.string.update_verify_failed)
+                    }
                     val patched = release.patch?.let { patch ->
                         val patchFile = File.createTempFile("scanly-", ".patch", directory)
                         try {
                             download(patch.url, patchFile, patch.size)
                             ApkPatch.apply(File(app.applicationInfo.sourceDir), patchFile, file) { ensureActive() }
+                            validateApk()
                             true
                         } catch (cancelled: CancellationException) {
                             throw cancelled
@@ -193,13 +202,10 @@ class UpdatesViewModel(private val app: Application) : AndroidViewModel(app) {
                             patchFile.delete()
                         }
                     } ?: false
-                    if (!patched) download(release.url, file, release.size)
-                    val manager = app.packageManager
-                    val archive = manager.getPackageArchiveInfo(file.path, 0)
-                    val installed = manager.getPackageInfo(app.packageName, 0)
-                    if (file.length() != release.size || archive?.packageName != app.packageName ||
-                        archive.longVersionCode <= installed.longVersionCode
-                    ) throw UpdateException(R.string.update_verify_failed)
+                    if (!patched) {
+                        download(release.url, file, release.size)
+                        validateApk()
+                    }
                     file
                 }
                 mutableState.update { it.copy(awaitingPermission = !app.packageManager.canRequestPackageInstalls()) }

@@ -20,17 +20,25 @@ class AutoCaptureControllerTest {
         assertEquals(AutoCaptureState.TRACKING, controller.state)
     }
 
-    @Test fun samePageRemainsInCooldownEvenAfterQuadLossAndReturn() {
+    @Test fun samePageCapturesAgainAfterVerifiedQuadLoss() {
         captureFirstPage()
         assertNull(controller.update(frame(stable = 1500), 1500))
         controller.update(null, 1600)
-        controller.update(null, 1999)
+        controller.update(null, 2199)
         assertEquals(AutoCaptureState.COOLDOWN, controller.state)
-        controller.update(null, 2000)
+        controller.update(null, 2200)
         assertEquals(AutoCaptureState.SEARCHING, controller.state)
-        controller.update(frame(), 2100)
-        assertNull(controller.update(frame(stable = 700), 2800))
+        controller.update(frame(luma = 0.21f), 2300)
+        assertEquals(AutoCaptureAction.CaptureNow, controller.update(frame(stable = 700, luma = 0.21f), 3000))
+    }
+
+    @Test fun briefQuadLossKeepsDuplicateGuard() {
+        captureFirstPage()
+        controller.update(null, 800)
+        controller.update(null, 1399)
+        controller.update(frame(), 1400)
         assertEquals(AutoCaptureState.COOLDOWN, controller.state)
+        assertNull(controller.update(frame(stable = 700), 2100))
     }
 
     @Test fun changedPageRestartsTrackingThenCaptures() {

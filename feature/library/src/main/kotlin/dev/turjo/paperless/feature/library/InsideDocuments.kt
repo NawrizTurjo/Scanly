@@ -29,10 +29,10 @@ import kotlinx.coroutines.delay
 internal class ContentSearchViewModel @Inject constructor(val repository: ContentSearchRepository) : ViewModel()
 
 @Composable
-internal fun insideDocumentHits(query: String): List<ContentHit> {
+internal fun insideDocumentHits(query: String): List<ContentHit>? {
     if (query.trim().length < 2) return emptyList()
     val model: ContentSearchViewModel = hiltViewModel()
-    var hits by remember(query) { mutableStateOf(emptyList<ContentHit>()) }
+    var hits by remember(query) { mutableStateOf<List<ContentHit>?>(null) }
     LaunchedEffect(query, model) {
         delay(150)
         model.repository.observeSearch(query).collect { hits = it }

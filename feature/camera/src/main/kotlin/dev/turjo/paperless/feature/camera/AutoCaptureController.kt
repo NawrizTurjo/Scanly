@@ -36,9 +36,10 @@ internal class AutoCaptureController(
         val fingerprint = quad?.validFingerprint()
         if (state == AutoCaptureState.COOLDOWN) {
             if (quad == null && lostSince == null) lostSince = nowMillis
-            val lostLongEnough = lostSince?.let { nowMillis - it >= 400 } == true
+            val lostLongEnough = quad == null && lostSince?.let { nowMillis - it >= 600 } == true
             if (quad != null) lostSince = null
             val changed = fingerprint != null && lastCaptured != null && difference(fingerprint) > changeThreshold
+            if (lostLongEnough) lastCaptured = null
             if (lostLongEnough || changed) state = AutoCaptureState.SEARCHING
             return null
         }

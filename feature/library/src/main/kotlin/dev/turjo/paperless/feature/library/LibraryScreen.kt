@@ -302,6 +302,15 @@ fun LibraryScreen(
                     Text(stringResource(label))
                 }
             }
+            showContentSearch && (hits == null || state.filter != filter || state.isLoading) ->
+                Box(content, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            showContentSearch && hits.isNullOrEmpty() && state.documents.isEmpty() ->
+                Column(content, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Text(stringResource(R.string.library_no_search_matches, filter.query))
+                    TextButton(onClick = { model.updateFilter { it.copy(query = "") } }) {
+                        Text(stringResource(R.string.library_clear_search))
+                    }
+                }
             else -> key(folderMode, filter.folderId, listLayout) {
                 LazyVerticalGrid(
                     columns = if (!folderGrid && listLayout) GridCells.Fixed(1) else GridCells.Adaptive(160.dp),
@@ -367,10 +376,10 @@ fun LibraryScreen(
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Text(stringResource(R.string.inside_documents), style = MaterialTheme.typography.titleMedium)
                         }
-                        if (hits.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                        if (hits.isNullOrEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
                             Text(stringResource(R.string.inside_documents_empty))
                         }
-                        items(hits, key = { "text-${it.pdfKey.value}-${it.pageIndex}" }, span = { GridItemSpan(maxLineSpan) }) { hit ->
+                        items(hits.orEmpty(), key = { "text-${it.pdfKey.value}-${it.pageIndex}" }, span = { GridItemSpan(maxLineSpan) }) { hit ->
                             InsideDocumentHit(hit, onOpenPdfAtPage?.let { open -> { open(hit.pdfKey, hit.pageIndex) } })
                         }
                     }

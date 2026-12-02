@@ -113,4 +113,6 @@
     <string name="library_tag_count">%1$d</string>
     <string name="library_close">Close</string>
     <string name="detail_apply_all">Apply to all pages</string>
+    <string name="library_no_search_matches">No matches for &quot;%1$s&quot;</string>
+    <string name="library_clear_search">Clear search</string>
 </resources>

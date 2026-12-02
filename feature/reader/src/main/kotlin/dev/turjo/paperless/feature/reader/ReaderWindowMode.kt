@@ -105,13 +105,13 @@ internal fun ReaderLockIndicator(reveal: Int, ready: Boolean, modifier: Modifier
                     role = Role.Button,
                     onLongClickLabel = stringResource(R.string.reader_unlock_full_screen),
                     onLongClick = onUnlock,
-                    onClick = { },
+                    onClick = onUnlock,
                 ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     painterResource(R.drawable.reader_ic_lock),
-                    contentDescription = stringResource(R.string.reader_lock_full_screen),
+                    contentDescription = stringResource(R.string.reader_unlock_full_screen),
                     modifier = Modifier.size(20.dp),
                     tint = MaterialTheme.colorScheme.onSurface,
                 )

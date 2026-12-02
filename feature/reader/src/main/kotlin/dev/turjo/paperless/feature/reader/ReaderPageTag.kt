@@ -31,6 +31,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -128,9 +132,19 @@ internal fun ReaderPageTag(
                         Color.Black.copy(alpha = if (dragging) 0.9f else 0.75f),
                         RoundedCornerShape(50),
                     )
-                    .sizeIn(minHeight = if (onDragToPage != null) 40.dp else 0.dp)
+                    .sizeIn(minWidth = if (onDragToPage != null) 48.dp else 0.dp, minHeight = if (onDragToPage != null) 48.dp else 0.dp)
                     .padding(horizontal = if (dragging) 14.dp else 10.dp, vertical = 10.dp)
-                    .semantics { hideFromAccessibility() },
+                    .semantics {
+                        if (onDragToPage == null) hideFromAccessibility() else {
+                            val current = if (dragging) dragPage else first
+                            stateDescription = label
+                            progressBarRangeInfo = ProgressBarRangeInfo(current.toFloat(), 1f..total.toFloat(), total - 2)
+                            setProgress { value ->
+                                onDragToPage((value.roundToInt() - 1).coerceIn(0, total - 1))
+                                true
+                            }
+                        }
+                    },
                 color = Color.White,
                 fontSize = if (dragging) 16.sp else 13.sp,
             )

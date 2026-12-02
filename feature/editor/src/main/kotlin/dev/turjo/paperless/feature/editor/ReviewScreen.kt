@@ -56,6 +56,7 @@ fun ReviewScreen(
     var split by rememberSaveable { mutableStateOf(false) }
     var twoSided by rememberSaveable { mutableStateOf(state.duplex) }
     var discard by rememberSaveable { mutableStateOf(false) }
+    var pageToDelete by rememberSaveable { mutableStateOf<String?>(null) }
     var save by rememberSaveable { mutableStateOf(false) }
     var batchSheet by rememberSaveable { mutableStateOf(false) }
     var title by rememberSaveable { mutableStateOf("") }
@@ -132,7 +133,7 @@ fun ReviewScreen(
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             ReviewGrid(
-                state.pages, state.groups, canAct, onViewPage, vm::reorder, vm::rotate, vm::delete,
+                state.pages, state.groups, canAct, onViewPage, vm::reorder, vm::rotate, { pageToDelete = it },
                 vm::splitHere, vm::join, vm::renameGroup, vm::restoreSeparator,
             )
             when {
@@ -143,6 +144,20 @@ fun ReviewScreen(
                     Text(stringResource(R.string.review_empty), Modifier.align(Alignment.Center))
             }
         }
+    }
+
+    pageToDelete?.let { id ->
+        val index = state.pages.indexOfFirst { it.page.id == id }
+        if (index >= 0) AlertDialog(
+            onDismissRequest = { pageToDelete = null },
+            title = { Text(stringResource(R.string.review_delete_page_title, index + 1)) },
+            confirmButton = { TextButton(onClick = { vm.delete(id); pageToDelete = null }) {
+                Text(stringResource(R.string.review_delete_page))
+            } },
+            dismissButton = { TextButton(onClick = { pageToDelete = null }) {
+                Text(stringResource(android.R.string.cancel))
+            } },
+        )
     }
 
     if (split) {
