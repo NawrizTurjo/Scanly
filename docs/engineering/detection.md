@@ -2,7 +2,7 @@
 
 Scanly looks for the page in every photo and crops it to a flat rectangle. This page describes how the detector works, how we test it and where it still fails.
 
-<img src="images/detection-pipeline.jpg" alt="Detection steps on an open notebook" width="100%">
+<img src="../images/detection-pipeline.jpg" alt="Detection steps on an open notebook" width="100%">
 
 ## Steps
 
@@ -53,7 +53,7 @@ Camera analysis frames are 640 × 480 and carry brightness only. The overlay ski
 
 We prototype every change in Python under `tools/imaging-lab/` and port it to Kotlin only after the contact sheets look right. An instrumented test then checks that the Kotlin corners match the Python reference within 3 px on 19 golden photos, and the live corners within 1.5 px.
 
-<img src="images/detection-before-after.jpg" alt="v0.1 detector in red and v0.2 in green on desk scenes" width="100%">
+The table shows the first two detector versions on the sets as they stood at v0.2. The desk set has since grown to 84 scenes (book close-ups, binding and hand shadows, pages touching the photo edge), and version 1.0 finds 61 of them.
 
 | Set | Photos | What's in it | v0.1 | v0.2 |
 |---|---:|---|---:|---:|

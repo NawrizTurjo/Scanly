@@ -5,7 +5,7 @@ User-facing changes for each release. Full notes with download links are on the
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow `MAJOR.MINOR.PATCH`, with
 `-nightly.N` for test builds.
 
-## [Unreleased] (2.1)
+## [2.1.0] - 2026-12-02
 
 ### Added
 - Reader: unlock a password-protected PDF in place. An Unlock button opens a password dialog; a wrong password keeps the dialog open, the right one opens the PDF in the same tab.

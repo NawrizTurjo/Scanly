@@ -499,7 +499,12 @@ fun ReaderScreen(
             AnnotationRail(
                 annotationLayer,
                 { viewModel.editAnnotations(tab.tabId, it) },
-                Modifier.matchParentSize().windowInsetsPadding(systemBars.only(WindowInsetsSides.Horizontal)),
+                Modifier.matchParentSize()
+                    .windowInsetsPadding(systemBars.only(WindowInsetsSides.Horizontal))
+                    .padding(
+                        top = with(density) { topOverlayHeight.toDp() } + 8.dp,
+                        bottom = bottomBarHeight + bottomInset + 8.dp,
+                    ),
             )
             AnnotationHint(
                 annotationLayer,

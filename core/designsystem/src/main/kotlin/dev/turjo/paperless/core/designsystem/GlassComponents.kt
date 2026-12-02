@@ -215,8 +215,8 @@ fun DropdownMenu(
     )
 }
 
-/** A dialog container: mostly opaque so text stays readable over the blurred screen. */
+/** A dialog container: nearly opaque, so text stays readable over a busy page even when the blur arrives late. */
 @Composable
 fun glassDialogColor(color: Color): Color =
     if (!LocalGlassEnabled.current) color
-    else color.copy(alpha = if (LocalGlassOnBlack.current) 0.72f else 0.78f)
+    else color.copy(alpha = if (LocalGlassOnBlack.current) 0.95f else 0.96f)

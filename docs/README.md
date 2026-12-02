@@ -1,6 +1,6 @@
 # Scanly documentation
 
-<img src="images/screens-scan.png" alt="Scanly scan flow" width="100%">
+<img src="images/screens-2.1.jpg" alt="Scanly 2.1: Home, the Reader with the annotation rail, the signature picker, Appearance settings" width="100%">
 
 ## Start here
 
@@ -24,20 +24,11 @@
 |---|---|
 | [Screens and navigation](product/screens-navigation.md) | Screen-by-screen spec and the navigation graph |
 
-<table>
-<tr>
-<td><img src="images/screen-camera.png" alt="Camera" width="180"></td>
-<td><img src="images/screen-viewer.png" alt="Page viewer" width="180"></td>
-<td><img src="images/screen-filters.png" alt="Filter editor" width="180"></td>
-<td><img src="images/screen-tools.png" alt="PDF tools" width="180"></td>
-</tr>
-<tr>
-<td align="center">Camera</td>
-<td align="center">Page viewer</td>
-<td align="center">Filters</td>
-<td align="center">PDF tools</td>
-</tr>
-</table>
+## 2.1 record
+
+| Document | Read it for |
+|---|---|
+| [2.1 engineering record](overhaul/README.md) | The audits, decisions, current project state and the test matrix behind the 2.1 release |
 
 ## Planning record
 

@@ -15,6 +15,14 @@ internal data class WhatsNewRelease(val version: String, val cards: List<WhatsNe
 internal object WhatsNew {
     /** Newest first. */
     private val releases = listOf(
+        WhatsNewRelease("2.1.0", listOf(
+            WhatsNewCard(R.drawable.ic_sign_pdf, R.string.whats_new_sign21_title, R.string.whats_new_sign21_body),
+            WhatsNewCard(DesignR.drawable.ic_reader, R.string.whats_new_annotate_title, R.string.whats_new_annotate_body),
+            WhatsNewCard(DesignR.drawable.ic_library, R.string.whats_new_place_title, R.string.whats_new_place_body),
+            WhatsNewCard(DesignR.drawable.ic_tools, R.string.whats_new_safe_title, R.string.whats_new_safe_body),
+            WhatsNewCard(DesignR.drawable.ic_scan, R.string.whats_new_photos_title, R.string.whats_new_photos_body),
+            WhatsNewCard(DesignR.drawable.ic_settings, R.string.whats_new_glass21_title, R.string.whats_new_glass21_body),
+        )),
         WhatsNewRelease("2.0.0", listOf(
             WhatsNewCard(DesignR.drawable.ic_settings, R.string.whats_new_glass_title, R.string.whats_new_glass_body),
             WhatsNewCard(DesignR.drawable.ic_settings, R.string.whats_new_colour_title, R.string.whats_new_colour_body),

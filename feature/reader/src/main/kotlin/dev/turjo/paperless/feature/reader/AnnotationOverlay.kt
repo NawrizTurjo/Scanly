@@ -69,6 +69,11 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlin.math.roundToInt
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import dev.turjo.paperless.core.model.Annotation
@@ -105,17 +110,22 @@ internal fun AnnotationRail(
     var onLeft by rememberSaveable { mutableStateOf(false) }
     var verticalShift by rememberSaveable { mutableFloatStateOf(0f) }
     var dragX by remember { mutableFloatStateOf(0f) }
-    val configuration = LocalConfiguration.current
+    var area by remember { mutableStateOf(IntSize.Zero) }
+    var railSize by remember { mutableStateOf(IntSize.Zero) }
     val density = LocalDensity.current
-    val screenWidth = with(density) { configuration.screenWidthDp.dp.toPx() }
-    val maxShift = with(density) { (configuration.screenHeightDp.dp / 2 - 150.dp).toPx() }.coerceAtLeast(0f)
+    val sideMargin = with(density) { 8.dp.toPx() }
+    // The rail may only travel inside the free area, so no part of it can leave the screen.
+    val limitY by rememberUpdatedState(((area.height - railSize.height) / 2f).coerceAtLeast(0f))
+    val limitX by rememberUpdatedState((area.width - railSize.width - 2 * sideMargin).coerceAtLeast(0f))
+    val areaWidth by rememberUpdatedState(area.width.toFloat())
     val usesInk = layer.tool.type != null && layer.tool != AnnotationTool.NOTE
     val showOptions = !collapsed && (usesInk || layer.tool == AnnotationTool.SIGNATURE)
-    Box(modifier) {
+    Box(modifier.onSizeChanged { area = it }) {
         Row(
             Modifier.align(if (onLeft) Alignment.CenterStart else Alignment.CenterEnd)
                 .padding(horizontal = 8.dp)
-                .offset { IntOffset(dragX.roundToInt(), verticalShift.roundToInt()) },
+                .onSizeChanged { railSize = it }
+                .offset { IntOffset(dragX.roundToInt(), verticalShift.coerceIn(-limitY, limitY).roundToInt()) },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val panel: @Composable () -> Unit = {
@@ -137,7 +147,15 @@ internal fun AnnotationRail(
                 tonalElevation = 6.dp,
                 shadowElevation = 10.dp,
             ) {
-                Column(Modifier.padding(vertical = 6.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    Modifier
+                        // As wide as the longest label, so large text sizes widen the rail instead of cutting words.
+                        .width(IntrinsicSize.Max)
+                        .heightIn(max = with(density) { area.height.toDp() }.coerceAtLeast(120.dp))
+                        .verticalScroll(rememberScrollState())
+                        .padding(vertical = 6.dp, horizontal = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     RailButton(
                         label = stringResource(if (collapsed) R.string.annotate_tools else R.string.annotate_hide),
                         selected = false,
@@ -146,13 +164,15 @@ internal fun AnnotationRail(
                             detectDragGestures(
                                 onDrag = { change, drag ->
                                     change.consume()
-                                    dragX += drag.x
-                                    verticalShift = (verticalShift + drag.y).coerceIn(-maxShift, maxShift)
+                                    // Sideways travel stays between the two edges.
+                                    dragX = if (onLeft) (dragX + drag.x).coerceIn(0f, limitX)
+                                    else (dragX + drag.x).coerceIn(-limitX, 0f)
+                                    verticalShift = (verticalShift + drag.y).coerceIn(-limitY, limitY)
                                 },
                                 onDragEnd = {
                                     // Past a quarter of the screen toward the other edge, the rail moves over to it.
-                                    if (!onLeft && dragX < -screenWidth / 4) onLeft = true
-                                    else if (onLeft && dragX > screenWidth / 4) onLeft = false
+                                    if (!onLeft && dragX < -areaWidth / 4) onLeft = true
+                                    else if (onLeft && dragX > areaWidth / 4) onLeft = false
                                     dragX = 0f
                                 },
                                 onDragCancel = { dragX = 0f },
@@ -235,7 +255,7 @@ private fun RailButton(
 ) {
     val colors = MaterialTheme.colorScheme
     Column(
-        Modifier.width(60.dp).heightIn(min = 52.dp)
+        Modifier.fillMaxWidth().widthIn(min = 60.dp).heightIn(min = 52.dp)
             .then(extra)
             .clip(RoundedCornerShape(20.dp))
             .background(if (selected) colors.secondaryContainer else Color.Transparent)
