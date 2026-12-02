@@ -218,6 +218,12 @@ class ReaderViewModel @Inject constructor(
         }
     }
 
+    override fun onCleared() {
+        unlockedKeys.values.forEach { unlockFiles?.discard(it) }
+        unlockedKeys.clear()
+        super.onCleared()
+    }
+
     internal fun clearUnlockError() {
         state.value = state.value.copy(unlockError = false)
     }
@@ -298,7 +304,7 @@ class ReaderViewModel @Inject constructor(
         val index = current.tabs.indexOfFirst { it.tabId == id }
         if (index < 0) return
         releaseAnnotations(id)
-        unlockedKeys.remove(id)
+        unlockedKeys.remove(id)?.let { unlockFiles?.discard(it) }
         searches.remove(id)
         crops.remove(id)
         drafts.remove(id)

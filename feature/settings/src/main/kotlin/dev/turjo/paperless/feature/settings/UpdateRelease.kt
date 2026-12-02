@@ -47,7 +47,8 @@ private fun releaseFrom(release: JSONObject, installed: String?): UpdateRelease?
         val asset = assets.getJSONObject(index)
         val name = asset.getString("name")
         val size = asset.getLong("size")
-        if (apk == null && name.endsWith("-arm64.apk")) {
+        // The exact name, so a stray second APK on a release can never shadow the real one.
+        if (apk == null && name == "Scanly-$version-arm64.apk") {
             require(size > 0)
             apk = UpdateRelease(
                 version, if (release.isNull("body")) "" else release.getString("body"),

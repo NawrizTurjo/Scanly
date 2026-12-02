@@ -132,6 +132,7 @@ internal class DocumentViewModel @AssistedInject constructor(
         if (document.pages.size > 1) {
             processing.awaitIdle(listOf(pageId))
             documents.deletePage(pageId)
+            processing.refreshStaleSheets(id)
         } else if (confirmedLastPage) {
             documents.softDelete(id)
         } else {

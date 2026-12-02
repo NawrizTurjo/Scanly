@@ -58,7 +58,7 @@ data class UserSettings(
 const val DEFAULT_GLASS_BLUR = 12f
 const val DEFAULT_GLASS_FROST = 0.62f
 const val MAX_GLASS_BLUR = 32f
-const val MIN_GLASS_FROST = 0.2f
+const val MIN_GLASS_FROST = 0.35f
 const val MAX_GLASS_FROST = 0.95f
 
 private val autoNameDate = DateTimeFormatter.ofPattern("uuuu-MM-dd", Locale.ROOT)

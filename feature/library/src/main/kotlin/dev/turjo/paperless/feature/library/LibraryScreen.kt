@@ -3,6 +3,7 @@ package dev.turjo.paperless.feature.library
 import androidx.compose.ui.graphics.Color
 import dev.turjo.paperless.core.designsystem.ScanlyScaffold
 import dev.turjo.paperless.core.designsystem.glassEdge
+import dev.turjo.paperless.core.designsystem.pressScale
 import dev.turjo.paperless.core.designsystem.glassContainer
 import android.content.Context
 import android.content.ContextWrapper
@@ -606,6 +607,7 @@ internal fun DocumentCard(
 
     Card(
         modifier = Modifier.fillMaxWidth()
+            .pressScale()
             .glassEdge(MaterialTheme.shapes.medium)
             .combinedClickable(onClick = onClick, onLongClickLabel = longClickLabel, onLongClick = {
                 if (selecting) onSelect() else menu = true

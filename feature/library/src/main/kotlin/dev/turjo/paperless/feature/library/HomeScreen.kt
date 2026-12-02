@@ -1,6 +1,7 @@
 package dev.turjo.paperless.feature.library
 
 import dev.turjo.paperless.core.designsystem.glassEdge
+import dev.turjo.paperless.core.designsystem.pressScale
 import dev.turjo.paperless.core.designsystem.glassContainer
 import android.content.SharedPreferences
 import androidx.compose.foundation.combinedClickable
@@ -225,7 +226,7 @@ private fun ShortcutTile(
         else -> colors.secondaryContainer to colors.onSecondaryContainer
     }
     Surface(
-        modifier.glassEdge(MaterialTheme.shapes.medium),
+        modifier.pressScale().glassEdge(MaterialTheme.shapes.medium),
         shape = MaterialTheme.shapes.medium,
         color = glassContainer(container),
         contentColor = content,

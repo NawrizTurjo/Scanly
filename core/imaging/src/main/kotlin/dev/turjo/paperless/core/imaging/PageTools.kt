@@ -59,6 +59,20 @@ object PageTools {
         }
     }
 
+    /**
+     * The straightened page, or null when the page is already straight enough (or the skew is not
+     * trusted): the caller keeps [page] then, with no copy of a 12 MP raster. Same decision as [deskew].
+     */
+    fun deskewedOrNull(page: Mat, minConf: Double = 0.25, minAngle: Double = 0.3): Mat? {
+        val (angle, confidence) = estimateSkew(page)
+        if (confidence < minConf || abs(angle) < minAngle) return null
+        return rotation(page, angle).useMat { transform ->
+            newMat {
+                Imgproc.warpAffine(page, it, transform, page.size(), Imgproc.INTER_CUBIC, Core.BORDER_REPLICATE)
+            }
+        }
+    }
+
     fun inkFraction(page: Mat): Double = Enhancer.document(page).useMat { document ->
         Imgproc.cvtColor(document, document, Imgproc.COLOR_BGR2GRAY)
         val mx = (document.cols() * 0.04).toInt()

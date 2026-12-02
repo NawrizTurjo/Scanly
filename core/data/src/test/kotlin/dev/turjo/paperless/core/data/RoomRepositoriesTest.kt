@@ -24,6 +24,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -318,6 +320,18 @@ class RoomRepositoriesTest {
         val rebuilt = requireNotNull(documents.getPage(sheetId))
         assertEquals(rebuilt.paramsHash(), rebuilt.processedHash)
         assertTrue(rebuilt.originalPath != before.originalPath)
+    }
+
+    @Test
+    fun refreshStaleSheetsRebuildsTheSheetAfterASideIsDeleted() = runBlocking {
+        val (ids, sheetId, processing) = idCardWithThreeSides()
+        val before = requireNotNull(documents.getPage(sheetId))
+        documents.deletePage(ids[1])
+        processing.refreshStaleSheets(before.documentId)
+        withTimeout(10_000) {
+            while (requireNotNull(documents.getPage(sheetId)).let { it.processedHash != it.paramsHash() }) delay(50)
+        }
+        assertTrue(requireNotNull(documents.getPage(sheetId)).originalPath != before.originalPath)
     }
 
     @Test

@@ -58,7 +58,10 @@ class PageProcessor {
         try {
             if (params.quad != null) replace(Geometry.warp(page, params.quad, snap = params.snapToPaper), "warp")
             params.inkRemoval?.let { replace(PageTools.removeInk(page, InkColour.valueOf(it)), "ink") }
-            if (params.deskew) replace(PageTools.deskew(page).first, "deskew")
+            if (params.deskew) {
+                val straightened = PageTools.deskewedOrNull(page)
+                if (straightened != null) replace(straightened, "deskew") else timer.mark("deskew (kept)")
+            }
             if (params.glareFix) {
                 val (fixed, glareWarning) = Enhancer.glareFix(page)
                 replace(fixed, "glare")

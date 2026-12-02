@@ -111,6 +111,7 @@ internal class PageViewerViewModel @AssistedInject constructor(
             return@change
         }
         documents.deletePage(pageId)
+        processing.refreshStaleSheets(documentId)
         state.first { current -> current.pages.none { it.page.id == pageId } }
     }
 

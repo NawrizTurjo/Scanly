@@ -268,6 +268,7 @@ internal class ReviewViewModel(
     fun delete(id: String) = change {
         processing.awaitIdle(listOf(id))
         documents.deletePage(id)
+        processing.refreshStaleSheets(draftId)
     }
 
     fun applyToAllPages(edits: PageBatchEdits) = change {

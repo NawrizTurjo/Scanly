@@ -88,9 +88,9 @@ class EntryRoutesTest {
 
     @Test
     fun shortcutsBuildLibraryAndDestinationStack() {
-        assertEquals(listOf(LibraryRoute, CameraRoute()), startBackStack("camera_batch"))
-        assertEquals(listOf(LibraryRoute, CameraRoute(single = true)), startBackStack("camera_single"))
-        assertEquals(listOf(LibraryRoute, DocumentRoute("abc")), startBackStack("document:abc"))
+        assertEquals(listOf(HomeRoute, LibraryRoute, CameraRoute()), startBackStack("camera_batch"))
+        assertEquals(listOf(HomeRoute, LibraryRoute, CameraRoute(single = true)), startBackStack("camera_single"))
+        assertEquals(listOf(HomeRoute, LibraryRoute, DocumentRoute("abc")), startBackStack("document:abc"))
     }
 
     @Test

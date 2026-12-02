@@ -66,7 +66,8 @@ internal fun startBackStack(value: String?): List<Route> {
     return when (destination) {
         null -> listOf(HomeRoute)
         ToolsRoute -> listOf(HomeRoute, ToolsRoute)
-        else -> listOf(LibraryRoute, destination)
+        // Home underneath, so back from a shortcut goes Library, then Home, then out.
+        else -> listOf(HomeRoute, LibraryRoute, destination)
     }
 }
 

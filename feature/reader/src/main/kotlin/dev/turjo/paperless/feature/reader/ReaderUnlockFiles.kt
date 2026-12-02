@@ -23,6 +23,11 @@ class ReaderUnlockFiles @Inject constructor(
     internal suspend fun open(key: PdfKey): PdfDocumentHandle = sessions.open(key)
     internal fun release(key: PdfKey) = sessions.release(key)
 
+    /** Deletes the decrypted copy once its tab closes. */
+    internal fun discard(key: PdfKey) {
+        files.remove(key)?.delete()
+    }
+
     internal suspend fun unlock(key: PdfKey, password: String): PdfKey = withContext(Dispatchers.IO) {
         val source = readerSource(context, repository, key)
         val output = File.createTempFile("reader-unlocked-", ".pdf", context.cacheDir)

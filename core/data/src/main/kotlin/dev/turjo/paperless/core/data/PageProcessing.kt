@@ -70,6 +70,9 @@ interface PageProcessing {
         enqueueNewPage(pageId, mode, PageFilter.DOCUMENT, hint)
     suspend fun updateIdLayout(pageId: String, layout: IdCardLayout): Boolean = false
     fun enqueueRender(pageId: String)
+
+    /** Rebuilds ID card sheets of [documentId] that went stale, for example after one of their sides was deleted. */
+    fun refreshStaleSheets(documentId: String) {}
     suspend fun awaitIdle(pageIds: Collection<String>)
     suspend fun detectQuad(pageId: String): Quad?
     /** The book fold inside [quad] as (topX, topY, bottomX, bottomY) in upright pixels, or null if none is clear. */
@@ -263,6 +266,16 @@ class QueuedPageProcessing internal constructor(
     }
 
     override fun enqueueRender(pageId: String) = submit(pageId) { render(pageId) }
+
+    override fun refreshStaleSheets(documentId: String) {
+        scope.launch(worker) {
+            runCatching {
+                documents.observeDocument(documentId).first()?.pages.orEmpty()
+                    .filter { it.isIdComposite && it.processedHash != it.paramsHash() }
+                    .forEach { enqueueRender(it.id) }
+            }.onFailure { Log.w(TAG, "Sheet refresh failed for $documentId", it) }
+        }
+    }
 
     override suspend fun awaitIdle(pageIds: Collection<String>) {
         val related = pageIds.toMutableSet()
