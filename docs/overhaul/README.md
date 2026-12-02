@@ -9,8 +9,6 @@ because the owner asked for the whole cycle in one go; every claim below says ho
 | [PROJECT_STATE.md](PROJECT_STATE.md) | What is done, in progress and deferred, with how each item was verified |
 | [DECISIONS.md](DECISIONS.md) | Choices made, alternatives, and the reason |
 | [TEST_MATRIX.md](TEST_MATRIX.md) | Feature by feature: what was tested, how (unit, emulator, static review) and the result |
-| [DEVICE_TEST_CHECKLIST.md](DEVICE_TEST_CHECKLIST.md) | What the owner runs on the Pixel 8 Pro for nightly 2, with emulator results beside each row |
-| [NEXT_CYCLE.md](NEXT_CYCLE.md) | The hardening and completion plan after nightly 2: order, acceptance bars, UX audit status |
 | [audits/](audits/) | The three independent Codex reviews (ID card flow, UX, reliability) with their original findings |
 | [../release/RELEASING.md](../release/RELEASING.md) | The release pipeline and the patch policy |
 

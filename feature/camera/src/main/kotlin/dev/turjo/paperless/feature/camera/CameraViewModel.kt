@@ -90,6 +90,7 @@ internal sealed interface CameraEvent {
     data class Saved(val title: String) : CameraEvent
     data object Captured : CameraEvent
     data object Close : CameraEvent
+    data class ImportError(val name: String) : CameraEvent
     data object Error : CameraEvent
 }
 
@@ -333,14 +334,20 @@ internal class CameraViewModel internal constructor(
         }
     }
 
-    fun <T> importImages(images: List<T>, copy: suspend (T, File) -> Unit) {
+    fun <T> importImages(images: List<T>, name: (T) -> String = { it.toString() }, copy: suspend (T, File) -> Unit) {
         if (!state.value.canEdit || images.isEmpty()) return
         mutableState.update { it.copy(importing = true) }
         viewModelScope.launch {
             try {
                 for (image in images) {
                     var finished = false
-                    reportErrors { finished = addPage { file -> copy(image, file) } }
+                    try {
+                        finished = addPage { file -> copy(image, file) }
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        eventChannel.send(CameraEvent.ImportError(name(image)))
+                    }
                     if (state.value.chooseIdSide) break
                     if (finished) {
                         reportErrors { reviewWhenReady() }

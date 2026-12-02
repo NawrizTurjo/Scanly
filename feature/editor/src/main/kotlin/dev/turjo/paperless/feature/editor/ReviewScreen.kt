@@ -78,6 +78,10 @@ fun ReviewScreen(
                 title = { Text(pluralStringResource(R.plurals.review_pages, state.pages.size, state.pages.size)) },
                 navigationIcon = { SymbolButton("←", R.string.editor_back, !state.changing, onBack) },
                 actions = {
+                    // Export used to sit only in the overflow menu, where nobody looks for the way to get a PDF out.
+                    TextButton({ onExport(draftDocumentId) }, enabled = canAct && state.pages.isNotEmpty()) {
+                        Text(stringResource(R.string.review_export_action))
+                    }
                     Box {
                         SymbolButton("⋮", R.string.review_options, canAct) { overflow = true }
                         DropdownMenu(overflow, { overflow = false }) {
@@ -88,14 +92,6 @@ fun ReviewScreen(
                                     overflow = false
                                     twoSided = state.duplex
                                     split = true
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.review_export)) },
-                                enabled = state.pages.isNotEmpty(),
-                                onClick = {
-                                    overflow = false
-                                    onExport(draftDocumentId)
                                 },
                             )
                             DropdownMenuItem(text = { Text(stringResource(R.string.review_discard_all)) }, onClick = {

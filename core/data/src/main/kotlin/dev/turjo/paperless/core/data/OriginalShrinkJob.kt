@@ -20,9 +20,6 @@ import dev.turjo.paperless.core.model.Quad
 import dev.turjo.paperless.core.model.paramsHash
 import java.io.File
 import java.io.IOException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption.ATOMIC_MOVE
-import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -89,7 +86,7 @@ class OriginalShrinkJob internal constructor(
         val width = (bounds.outWidth * scale).roundToInt().coerceAtLeast(1)
         val height = (bounds.outHeight * scale).roundToInt().coerceAtLeast(1)
         val oldBytes = original.length()
-        val temp = File.createTempFile("shrink-", ".jpg", original.parentFile)
+        val temp = File.createTempFile("shrink-version-", ".jpg", original.parentFile)
         try {
             if (!encodeSmaller(original, temp, longSide, width, height)) return 0
             val saved = oldBytes - temp.length()
@@ -99,7 +96,7 @@ class OriginalShrinkJob internal constructor(
                 replaceOriginal(page, original, temp, cutoff, width, height, scale, saved)
             }
         } finally {
-            temp.delete()
+            if (dao.originalPathReferences(temp.path) == 0) temp.delete()
         }
     }
 
@@ -107,48 +104,29 @@ class OriginalShrinkJob internal constructor(
         page: PageEntity, original: File, temp: File, cutoff: Long,
         width: Int, height: Int, scale: Float, saved: Long,
     ): Long {
-        val backup = File(temp.path + ".bak").toPath()
-        var replaced = false
-        var committed = false
-        try {
-            val result = database.withTransaction {
-                val current = dao.page(page.id) ?: return@withTransaction 0L
-                val document = dao.document(current.documentId) ?: return@withTransaction 0L
-                if (current != page || document.isDraft || document.deletedAt != null || current.createdAt >= cutoff ||
-                    dao.originalPathReferences(page.originalPath) != 1
-                ) return@withTransaction 0L
+        val result = database.withTransaction {
+            val current = dao.page(page.id) ?: return@withTransaction 0L
+            val document = dao.document(current.documentId) ?: return@withTransaction 0L
+            if (current != page || document.isDraft || document.deletedAt != null || current.createdAt >= cutoff ||
+                dao.originalPathReferences(page.originalPath) != 1
+            ) return@withTransaction 0L
 
-                val before = files.pageWithSignatures(current)
-                val after = before.copy(quad = scaledOriginalQuad(before.quad, scale))
-                // A matching processed hash remains valid because the crop still covers the same image region.
-                val hash = if (before.processedHash == before.paramsHash()) after.paramsHash() else before.processedHash
-                Files.createLink(backup, original.toPath())
-                dao.updatePage(current.copy(
-                    originalWidth = width, originalHeight = height, quad = after.quad, processedHash = hash,
-                ))
-                if (current.processedHash != null && hash != null && hash != current.processedHash &&
-                    current.processedPath != null
-                ) {
-                    database.scanTextDao().rekeyProcessedHash(page.id, current.processedHash, hash, current.processedPath)
-                }
-                Files.move(temp.toPath(), original.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
-                replaced = true
-                saved
+            val before = files.pageWithSignatures(current)
+            val after = before.copy(quad = scaledOriginalQuad(before.quad, scale))
+            val hash = if (before.processedHash == before.paramsHash()) after.paramsHash() else before.processedHash
+            dao.updatePage(current.copy(
+                originalPath = temp.path, originalWidth = width, originalHeight = height,
+                quad = after.quad, processedHash = hash,
+            ))
+            if (current.processedHash != null && hash != null && hash != current.processedHash &&
+                current.processedPath != null
+            ) {
+                database.scanTextDao().rekeyProcessedHash(page.id, current.processedHash, hash, current.processedPath)
             }
-            committed = true
-            return result
-        } catch (error: Exception) {
-            if (replaced) {
-                Files.move(backup, original.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
-                replaced = false
-            }
-            throw error
-        } finally {
-            // If restoration itself fails, keep the original bytes available beside the replacement.
-            if (!replaced || committed) {
-                backup.toFile().delete()
-            }
+            saved
         }
+        if (result > 0) original.delete()
+        return result
     }
 
     private fun encodeSmaller(original: File, temp: File, longSide: Int, width: Int, height: Int): Boolean {

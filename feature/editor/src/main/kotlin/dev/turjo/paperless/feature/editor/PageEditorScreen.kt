@@ -41,11 +41,11 @@ private enum class EditorTab(val label: Int) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PageEditorScreen(pageId: String, onBack: () -> Unit) {
+fun PageEditorScreen(pageId: String, onBack: () -> Unit, startOnSign: Boolean = false) {
     val vm = hiltViewModel<PageEditorViewModel, PageEditorViewModel.Factory>(key = pageId) { it.create(pageId) }
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    var tab by rememberSaveable { mutableStateOf(EditorTab.Crop) }
+    var tab by rememberSaveable { mutableStateOf(if (startOnSign) EditorTab.Sign else EditorTab.Crop) }
     var discard by rememberSaveable { mutableStateOf(false) }
     val layout = state.idLayout
     val enabled = (state.original != null || layout != null) && !state.loading && !state.saving && !state.detecting && !state.saved

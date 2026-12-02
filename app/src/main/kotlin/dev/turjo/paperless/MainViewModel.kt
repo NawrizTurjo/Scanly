@@ -43,6 +43,7 @@ import kotlinx.coroutines.launch
 internal data class EntryEvent(
     val route: Route? = null,
     val message: Int? = null,
+    val failedImageNames: List<String> = emptyList(),
     val pdfKey: PdfKey? = null,
     val pdfTitle: String? = null,
     val startTool: PdfStartTool? = null,
@@ -113,7 +114,8 @@ class MainViewModel @Inject constructor(
                         )
                         entryEvents.send(EntryEvent(
                             route = result.draftId?.let(::ReviewRoute),
-                            message = R.string.share_import_error.takeIf { result.hadErrors },
+                            message = R.string.share_import_error.takeIf { result.hadErrors && result.failedNames.isEmpty() },
+                            failedImageNames = result.failedNames,
                             previousScanSaved = result.previousScanSaved,
                         ))
                     }
@@ -182,7 +184,8 @@ class MainViewModel @Inject constructor(
             )
             entryEvents.send(EntryEvent(
                 route = result.draftId?.let(::ReviewRoute),
-                message = R.string.share_import_error.takeIf { result.hadErrors },
+                message = R.string.share_import_error.takeIf { result.hadErrors && result.failedNames.isEmpty() },
+                            failedImageNames = result.failedNames,
                 previousScanSaved = result.previousScanSaved,
             ))
         }

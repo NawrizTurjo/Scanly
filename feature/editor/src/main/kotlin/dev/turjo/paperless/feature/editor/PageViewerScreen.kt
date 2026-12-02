@@ -83,6 +83,7 @@ fun PageViewerScreen(
     startPageId: String,
     onBack: () -> Unit,
     onEdit: (String) -> Unit,
+    onSign: (String) -> Unit = onEdit,
     startWithText: Boolean = false,
 ) {
     val model = hiltViewModel<PageViewerViewModel, PageViewerViewModel.Factory> {
@@ -168,6 +169,10 @@ fun PageViewerScreen(
                             ) {
                                 ViewerAction(R.drawable.ic_viewer_edit, R.string.viewer_edit, canAct, emphasized = true) {
                                     onEdit(current.page.id)
+                                }
+                                if (!current.page.isIdComposite) {
+                                    // Signing a scan used to be Edit, then the Sign tab. It is one tap here.
+                                    ViewerAction(R.drawable.ic_viewer_sign, R.string.viewer_sign, canAct) { onSign(current.page.id) }
                                 }
                                 ViewerAction(R.drawable.ic_recognized_text, R.string.viewer_text, canAct) { showText = true }
                                 if (!current.page.isIdComposite) {

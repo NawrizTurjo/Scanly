@@ -1,5 +1,9 @@
 package dev.turjo.paperless.core.data
 
+import android.graphics.BitmapFactory
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import java.security.MessageDigest
+import kotlinx.coroutines.CancellationException
 import android.content.Context
 import android.net.Uri
 import androidx.room.withTransaction
@@ -27,7 +31,9 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class BackupResult(val location: String, val documents: Int, val skipped: Int = 0)
+data class RestoreOutcome(val title: String, val status: String, val reason: String? = null)
+
+data class BackupResult(val location: String, val documents: Int, val skipped: Int = 0, val outcomes: List<RestoreOutcome> = emptyList())
 
 @Singleton
 class BackupService internal constructor(
@@ -60,7 +66,10 @@ class BackupService internal constructor(
             val availableFolders = folders.observeFolders().first().map { it.folder }
             val selected = folderIds?.toMutableSet()
             if (selected != null) {
-                availableFolders.filter { it.parentId in folderIds }.forEach { selected.add(it.id) }
+                do {
+                    val before = selected.size
+                    availableFolders.filter { it.parentId in selected }.forEach { selected.add(it.id) }
+                } while (selected.size != before)
             }
             val included = availableFolders.filter { selected == null || it.id in selected }
             val parents = included.mapNotNull { it.parentId }.toSet()
@@ -98,7 +107,7 @@ class BackupService internal constructor(
 
             // The manifest is written last so an interrupted export cannot look complete.
             val json = JSONObject()
-                .put("schemaVersion", 1)
+                .put("schemaVersion", 2)
                 .put("folders", JSONArray(folderRows.map(FolderEntity::backupJson)))
                 .put("tags", JSONArray(tagRows.map(TagEntity::backupJson)))
                 .put("documentTags", JSONArray(links.map {
@@ -119,13 +128,15 @@ class BackupService internal constructor(
     ) {
         val temp = files.newTempFile(".pdf")
         val revision: Long
+        val assets = JSONObject()
         try {
             val restored = restoredReaderPdf(context, document.id, document.updatedAt)
             revision = if (restored != null) {
+                assets.put("archive", assetInfo(restored))
                 directory.copyIn("$title.pdf", "application/pdf", restored)
                 document.updatedAt
             } else {
-                writePdf(document, temp).also { directory.copyIn("$title.pdf", "application/pdf", temp) }
+                writePdf(document, temp).also { assets.put("archive", assetInfo(temp)); directory.copyIn("$title.pdf", "application/pdf", temp) }
             }
         } finally {
             temp.delete()
@@ -137,15 +148,22 @@ class BackupService internal constructor(
         }
         val originals = directory.directory("orig")
         val processed = directory.directory("proc")
+        val originalAssets = JSONArray()
+        val processedAssets = JSONArray()
         for ((index, page) in pages.withIndex()) {
             val filename = "${index + 1}.jpg"
+            originalAssets.put(assetInfo(File(page.originalPath)))
+            processedAssets.put(assetInfo(File(checkNotNull(page.processedPath))))
             originals.copyIn(filename, "image/jpeg", File(page.originalPath))
             processed.copyIn(filename, "image/jpeg", File(checkNotNull(page.processedPath)))
         }
         check(documents.document(document.id)?.updatedAt == revision) {
             "Document changed during backup: ${document.title}"
         }
+        val documentAnnotations = annotations.all("doc:${document.id}")
+        backUpSignatures(directory, pages, documentAnnotations)
         result.put(latest.backupJson()
+            .put("assets", assets.put("originals", originalAssets).put("processed", processedAssets))
             .put("folderDirectory", folderName)
             .put("documentDirectory", title)
             .put("pages", JSONArray(pages.map { page ->
@@ -153,14 +171,38 @@ class BackupService internal constructor(
                 if (ink.isEmpty()) page.backupJson()
                 else page.copy(processedHash = page.toModel().paramsHash()).backupJson()
             }))
-            .put("annotations", JSONArray(annotations.all("doc:${document.id}")
-                .filterNot { it.type == AnnotationType.SIGNATURE.name }.map(AnnotationEntity::backupJson))))
+            .put("annotations", JSONArray(documentAnnotations.map(AnnotationEntity::backupJson))))
+    }
+
+    /**
+     * Signatures are part of the document: the placements on each scanned page, the reader's signature marks and the
+     * images they point at. They go in a "sig" folder beside the pages so a restore can put them back.
+     */
+    private suspend fun backUpSignatures(directory: BackupTree, pages: List<PageEntity>, marks: List<AnnotationEntity>) {
+        val ids = linkedSetOf<String>()
+        var folder: BackupTree? = null
+        fun sig() = folder ?: directory.directory("sig").also { folder = it }
+        for ((index, page) in pages.withIndex()) {
+            val placements = files.signaturePlacements(page.id)
+            val list = if (placements.isFile) placements.readSignatures() else emptyList()
+            if (list.isEmpty()) continue
+            sig().copyIn("page-${index + 1}.json", "application/json", placements)
+            ids += list.map { it.signatureId }
+        }
+        for (mark in marks.filter { it.type == AnnotationType.SIGNATURE.name }) {
+            JSONObject(mark.payloadJson).optJSONObject("signature")?.optString("id")?.takeIf { it.isNotEmpty() }?.let(ids::add)
+        }
+        for (id in ids) {
+            val image = placedSignatureFile(context, id)
+            if (image.isFile) sig().copyIn("$id.png", "image/png", image)
+        }
     }
 
     internal suspend fun restore(tree: BackupTree, progress: (Float) -> Unit): BackupResult =
         withContext(Dispatchers.IO) {
             val manifest = tree.required("library.json").read().bufferedReader().use { JSONObject(it.readText()) }
-            require(manifest.opt("schemaVersion") == 1) {
+            val schema = manifest.optInt("schemaVersion")
+            require(schema == 1 || schema == 2) {
                 "Unsupported backup schema version: ${manifest.opt("schemaVersion") ?: "missing"}"
             }
             val folderRows = manifest.getJSONArray("folders").objects().map { it.readFolder() }
@@ -192,20 +234,62 @@ class BackupService internal constructor(
                 }
             }
             var skipped = 0
+            var restoredCount = 0
+            val outcomes = mutableListOf<RestoreOutcome>()
             for ((index, item) in items.withIndex()) {
                 currentCoroutineContext().ensureActive()
                 if (documents.document(item.document.id) != null) {
                     skipped++
+                    val existing = checkNotNull(documents.document(item.document.id))
+                    outcomes.add(RestoreOutcome(item.document.title, if (item.document.updatedAt > existing.updatedAt) "conflict" else if (item.document.updatedAt < existing.updatedAt) "skipped older" else "conflict"))
                 } else {
                     val restoredLinks = linksByDocument[item.document.id].orEmpty()
                         .map { it.copy(tagId = restoredTagIds.getValue(it.tagId)) }.distinct()
-                    files.pageCreationLock.withLock { restoreDocument(tree, item, restoredLinks) }
+                    try {
+                        files.pageCreationLock.withLock { restoreDocument(tree, item, restoredLinks, schema) }
+                        restoredCount++
+                        outcomes.add(RestoreOutcome(item.document.title, "restored"))
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        outcomes.add(RestoreOutcome(item.document.title, "failed", e.message ?: "Invalid backup"))
+                    }
                 }
                 progress((index + 1f) / items.size)
             }
             progress(1f)
-            BackupResult("", items.size - skipped, skipped)
+            BackupResult("", restoredCount, skipped, outcomes)
         }
+
+    /** Puts placements back beside the new page ids and the signature images where the renderer looks for them. */
+    private suspend fun restoreSignatures(sig: BackupTree?, pages: List<PageEntity>, ids: Map<String, String>) {
+        if (sig == null) return
+        for ((index, page) in pages.withIndex()) {
+            val source = sig.child("page-${index + 1}.json") ?: continue
+            val target = files.signaturePlacements(ids.getValue(page.id))
+            target.parentFile?.mkdirs()
+            source.copyOut(target)
+            for (placement in target.readSignatures()) {
+                val image = placedSignatureFile(context, placement.signatureId)
+                if (image.isFile) continue
+                val stored = sig.child("${placement.signatureId}.png") ?: continue
+                image.parentFile?.mkdirs()
+                stored.copyOut(image)
+            }
+        }
+    }
+
+    private suspend fun restoreMarkImages(sig: BackupTree?, marks: List<AnnotationEntity>) {
+        if (sig == null) return
+        for (mark in marks.filter { it.type == AnnotationType.SIGNATURE.name }) {
+            val id = JSONObject(mark.payloadJson).optJSONObject("signature")?.optString("id")?.takeIf { it.isNotEmpty() } ?: continue
+            val image = placedSignatureFile(context, id)
+            if (image.isFile) continue
+            val stored = sig.child("$id.png") ?: continue
+            image.parentFile?.mkdirs()
+            stored.copyOut(image)
+        }
+    }
 
     private data class BackupDocument(
         val document: DocumentEntity,
@@ -213,6 +297,7 @@ class BackupService internal constructor(
         val title: String,
         val pages: List<PageEntity>,
         val annotations: List<AnnotationEntity>,
+        val assets: JSONObject?,
     )
 
     private fun readBackupDocument(json: JSONObject): BackupDocument {
@@ -224,7 +309,7 @@ class BackupService internal constructor(
         require(annotations.all { it.pdfKey == "doc:${document.id}" }) { "Invalid annotation document" }
         return BackupDocument(
             document, json.getString("folderDirectory").checkedName(),
-            json.getString("documentDirectory").checkedName(), pages, annotations,
+            json.getString("documentDirectory").checkedName(), pages, annotations, json.optJSONObject("assets"),
         )
     }
 
@@ -232,6 +317,7 @@ class BackupService internal constructor(
         tree: BackupTree,
         item: BackupDocument,
         links: List<DocumentTagEntity>,
+        schema: Int,
     ) {
         val document = item.document
         val directory = tree.required(item.folderName).required(item.title)
@@ -241,19 +327,35 @@ class BackupService internal constructor(
         require(ids.size == item.pages.size) { "Duplicate page ID in backup" }
         val archive = restoredReaderPdfPath(context, document.id, document.updatedAt)
         var committed = false
+        var archiveCreated = false
+        val staging = File(context.cacheDir, "restore-${UUID.randomUUID()}").apply { check(mkdirs()) }
         try {
+            val stagedOriginals = item.pages.indices.map { index ->
+                File(staging, "original-$index").also { originals.required("${index + 1}.jpg").copyOut(it); validateAsset(it, item.assets?.optJSONArray("originals")?.optJSONObject(index), schema, true) }
+            }
+            val stagedProcessed = item.pages.indices.map { index ->
+                File(staging, "processed-$index").also { processed.required("${index + 1}.jpg").copyOut(it); validateAsset(it, item.assets?.optJSONArray("processed")?.optJSONObject(index), schema, true) }
+            }
+            val stagedArchive = File(staging, "archive.pdf")
+            directory.required("${item.title}.pdf").copyOut(stagedArchive)
+            validateAsset(stagedArchive, item.assets?.optJSONObject("archive"), schema, false)
             val restored = item.pages.mapIndexed { index, page ->
                 val id = ids.getValue(page.id)
                 val original = files.originalFile(id)
                 val processedFile = files.processedFile(id)
-                originals.required("${index + 1}.jpg").copyOut(original)
-                processed.required("${index + 1}.jpg").copyOut(processedFile)
+                original.parentFile?.mkdirs()
+                stagedOriginals[index].copyTo(original)
+                stagedProcessed[index].copyTo(processedFile)
                 page.copy(
                     id = id, originalPath = original.path, processedPath = processedFile.path,
                     idFrontId = page.idFrontId.remapIdSources(ids),
                 )
             }
-            directory.required("${item.title}.pdf").copyOut(archive)
+            archive.parentFile?.mkdirs()
+            stagedArchive.copyTo(archive)
+            archiveCreated = true
+            restoreSignatures(directory.child("sig"), item.pages, ids)
+            restoreMarkImages(directory.child("sig"), item.annotations)
             currentCoroutineContext().ensureActive()
             withContext(NonCancellable) {
                 database.withTransaction {
@@ -265,8 +367,9 @@ class BackupService internal constructor(
                 committed = true
             }
         } finally {
+            staging.deleteRecursively()
             if (!committed) {
-                archive.delete()
+                if (archiveCreated) archive.delete()
                 ids.values.forEach(files::deletePageFiles)
             }
         }
@@ -305,12 +408,48 @@ private suspend fun BackupTree.copyOut(file: File) {
     read().use { input -> file.outputStream().use { input.copyCancellable(it, job::ensureActive) } }
 }
 
+private const val MAX_BACKUP_ASSET_BYTES = 512L * 1024 * 1024
+
+private fun assetInfo(file: File): JSONObject = JSONObject()
+    .put("size", file.length()).put("sha256", sha256(file))
+
+private fun sha256(file: File): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    file.inputStream().use { input ->
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            digest.update(buffer, 0, count)
+        }
+    }
+    return digest.digest().joinToString("") { "%02x".format(it) }
+}
+
+private fun validateAsset(file: File, info: JSONObject?, schema: Int, image: Boolean) {
+    require(file.length() in 1..MAX_BACKUP_ASSET_BYTES) { "Asset is empty or exceeds 512 MiB" }
+    if (schema >= 2) {
+        require(info != null && info.optLong("size", -1) == file.length()) { "Asset size mismatch" }
+        require(info.getString("sha256").equals(sha256(file), ignoreCase = true)) { "Asset checksum mismatch" }
+    }
+    if (image) {
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, options)
+        require(options.outWidth > 0 && options.outHeight > 0) { "Invalid image" }
+    } else {
+        PDDocument.load(file).use { require(it.numberOfPages > 0) { "Empty PDF" } }
+    }
+}
+
 private fun InputStream.copyCancellable(output: OutputStream, check: () -> Unit) {
     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+    var total = 0L
     while (true) {
         check()
         val bytes = read(buffer)
         if (bytes < 0) return
+        total += bytes
+        require(total <= MAX_BACKUP_ASSET_BYTES) { "Asset exceeds 512 MiB" }
         output.write(buffer, 0, bytes)
     }
 }

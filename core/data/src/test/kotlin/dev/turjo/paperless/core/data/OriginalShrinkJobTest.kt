@@ -84,15 +84,21 @@ class OriginalShrinkJobTest {
             val result = job.run(NOW)
             assertEquals(1, result.pages)
             assertTrue(result.bytes > 0)
-            assertEquals(oldBytes - original.length(), result.bytes)
+            val shrunk = requireNotNull(dao.page(old.id))
+            val active = File(shrunk.originalPath)
+            assertTrue(active != original)
+            // The row points at a complete new file, and the replaced original is gone only after the commit.
+            assertTrue(active.isFile)
+            assertTrue(active.name.startsWith("shrink-version-"))
+            assertTrue(!original.exists())
+            assertEquals(oldBytes - active.length(), result.bytes)
 
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(original.path, bounds)
+            BitmapFactory.decodeFile(active.path, bounds)
             assertEquals(2400, bounds.outWidth)
             assertEquals(1200, bounds.outHeight)
-            assertEquals(ExifInterface.ORIENTATION_ROTATE_90, ExifInterface(original.path)
+            assertEquals(ExifInterface.ORIENTATION_ROTATE_90, ExifInterface(active.path)
                 .getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_UNDEFINED))
-            val shrunk = requireNotNull(dao.page(old.id))
             assertEquals(2400, shrunk.originalWidth)
             assertEquals(1200, shrunk.originalHeight)
             assertArrayEquals(

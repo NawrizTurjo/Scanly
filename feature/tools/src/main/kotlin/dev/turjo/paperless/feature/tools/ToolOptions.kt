@@ -168,24 +168,39 @@ private fun <T : Enum<T>> PickEnum(
     Choice(key, choices.firstOrNull { it.name == values[key] } ?: default, choices, label) { values[key] = it.name }
 }
 
+/**
+ * A few options show as chips so every choice is visible at once. Longer lists fall back to a menu, with a
+ * down arrow so the button reads as something that opens.
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun <T> Choice(label: String, selected: T, choices: List<T>, title: (T) -> String, change: (T) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
     Column {
         Text(label, style = MaterialTheme.typography.labelMedium)
-        Box {
-            OutlinedButton(onClick = { expanded = true }) { Text(title(selected)) }
-            DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+        if (choices.size <= MAX_CHIP_CHOICES) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 choices.forEach { choice ->
-                    DropdownMenuItem(text = { Text(title(choice)) }, onClick = {
-                        change(choice)
-                        expanded = false
-                    })
+                    FilterChip(selected == choice, { change(choice) }, { Text(title(choice)) })
+                }
+            }
+        } else {
+            var expanded by remember { mutableStateOf(false) }
+            Box {
+                OutlinedButton(onClick = { expanded = true }) { Text(title(selected) + "  ▾") }
+                DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+                    choices.forEach { choice ->
+                        DropdownMenuItem(text = { Text(title(choice)) }, onClick = {
+                            change(choice)
+                            expanded = false
+                        })
+                    }
                 }
             }
         }
     }
 }
+
+private const val MAX_CHIP_CHOICES = 4
 
 private fun enumLabel(value: Enum<*>) = value.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
 

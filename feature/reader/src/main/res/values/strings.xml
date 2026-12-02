@@ -24,6 +24,7 @@
     <string name="reader_page_range">Page (1–%1$d)</string>
     <string name="reader_page_label">Page %1$d</string>
     <string name="reader_go">Go</string>
+    <string name="reader_save_recovered">A save was interrupted. Your original PDF is back in place and your edits are in Downloads.</string>
     <string name="reader_encrypted">This PDF is password-protected. Unlock it to read it here.</string>
     <string name="reader_open_error">Can\'t open this PDF</string>
     <string name="reader_save_error">Couldn\'t save reader state</string>

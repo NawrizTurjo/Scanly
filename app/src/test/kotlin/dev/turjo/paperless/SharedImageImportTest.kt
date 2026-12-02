@@ -35,7 +35,7 @@ class SharedImageImportTest {
             listOf("saved previous-draft", "fresh-draft: first", "fresh-draft: second"),
             sessions.operations,
         )
-        assertEquals(SharedImageResult("fresh-draft", hadErrors = true, previousScanSaved = true), result)
+        assertEquals(SharedImageResult("fresh-draft", hadErrors = true, previousScanSaved = true, failedNames = listOf("unreadable")), result)
         assertTrue(temporary.root.listFiles().orEmpty().isEmpty())
     }
 
@@ -49,7 +49,7 @@ class SharedImageImportTest {
             addPage = { _, _, _ -> error("An unreadable image cannot be added") },
         )
 
-        assertEquals(SharedImageResult(null, hadErrors = true, previousScanSaved = false), result)
+        assertEquals(SharedImageResult(null, hadErrors = true, previousScanSaved = false, failedNames = listOf("unreadable")), result)
         assertEquals(emptyList<String>(), sessions.operations)
         assertEquals("previous-draft", sessions.active()?.draftDocumentId)
     }

@@ -2,6 +2,8 @@ package dev.turjo.paperless
 
 import android.content.ContentResolver
 import android.graphics.BitmapFactory
+import dev.turjo.paperless.core.imaging.ingestImage
+import dev.turjo.paperless.core.imaging.imageDisplayName
 import android.net.Uri
 import dev.turjo.paperless.core.data.DocumentRepository
 import dev.turjo.paperless.core.data.FileStore
@@ -21,6 +23,7 @@ internal data class SharedImageResult(
     val draftId: String?,
     val hadErrors: Boolean,
     val previousScanSaved: Boolean,
+    val failedNames: List<String> = emptyList(),
 )
 
 private val imageImportMutex = Mutex()
@@ -38,13 +41,12 @@ internal suspend fun importSharedImages(
         sessions = sessions,
         newTempFile = { files.newTempFile(".jpg") },
         readImage = { uri, temp ->
-            checkNotNull(resolver.openInputStream(uri)).use { input ->
-                temp.outputStream().use { input.copyTo(it) }
-            }
+            ingestImage(resolver, uri, temp)
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(temp.path, bounds)
             PixelSize(bounds.outWidth, bounds.outHeight)
         },
+        imageName = { imageDisplayName(resolver, it) },
         addPage = { draftId, temp, size ->
             val page = documents.addDraftPage(draftId, temp, size.width, size.height)
             processing.enqueueNewPage(page.id)
@@ -57,11 +59,13 @@ internal suspend fun <T> importImageBatch(
     sessions: ScanSessionRepository,
     newTempFile: () -> File,
     readImage: (T, File) -> PixelSize,
+    imageName: (T) -> String = { it.toString() },
     addPage: suspend (String, File, PixelSize) -> Unit,
 ): SharedImageResult = withContext(Dispatchers.IO) {
     var target: ScanSession? = null
     var draftId: String? = null
     var hadErrors = false
+    val failedNames = mutableListOf<String>()
     var previousScanSaved = false
     for (image in images) {
         try {
@@ -85,7 +89,8 @@ internal suspend fun <T> importImageBatch(
             throw error
         } catch (_: Exception) {
             hadErrors = true
+            failedNames += imageName(image)
         }
     }
-    SharedImageResult(draftId, hadErrors || images.isEmpty(), previousScanSaved)
+    SharedImageResult(draftId, hadErrors || images.isEmpty(), previousScanSaved, failedNames)
 }

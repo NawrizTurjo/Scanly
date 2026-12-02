@@ -40,6 +40,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -604,6 +605,7 @@ internal fun DocumentCard(
         else MaterialTheme.colorScheme.surfaceContainerHighest
     var menu by remember { mutableStateOf(false) }
     val longClickLabel = stringResource(if (selecting) R.string.library_select_document else R.string.detail_more)
+    val moreLabel = stringResource(R.string.detail_more)
 
     Card(
         modifier = Modifier.fillMaxWidth()
@@ -640,6 +642,13 @@ internal fun DocumentCard(
                     if (document.isFavorite) {
                         val favorite = stringResource(R.string.favorite)
                         Text("★", Modifier.semantics { contentDescription = favorite })
+                    }
+                    // The same menu a long press opens, in plain sight: nobody should have to know to hold a card.
+                    if (!selecting) {
+                        Box(
+                            Modifier.size(40.dp).clickable(role = Role.Button, onClickLabel = moreLabel) { menu = true },
+                            contentAlignment = Alignment.Center,
+                        ) { Text("⋮", style = MaterialTheme.typography.titleMedium) }
                     }
                 }
                 Text(

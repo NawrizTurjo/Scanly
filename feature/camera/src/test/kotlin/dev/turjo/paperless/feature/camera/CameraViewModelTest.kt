@@ -264,7 +264,7 @@ class CameraViewModelTest {
         assertEquals(listOf("page-0", "page-1"), model.state.value.pageIds)
         assertEquals(listOf("enqueue", "enqueue"), steps)
         assertFalse(model.state.value.importing)
-        assertEquals(CameraEvent.Error, model.events.first())
+        assertEquals(CameraEvent.ImportError("unreadable"), model.events.first())
     }
 
     @Test fun confirmedDeletionRemovesOnlyTheSelectedPage() = runTest {

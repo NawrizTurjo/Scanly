@@ -111,7 +111,7 @@ import kotlinx.serialization.Serializable
     val startPageId: String,
     val startWithText: Boolean = false,
 ) : Route
-@Serializable data class PageEditorRoute(val pageId: String) : Route
+@Serializable data class PageEditorRoute(val pageId: String, val startOnSign: Boolean = false) : Route
 @Serializable data class DocumentRoute(val documentId: String) : Route
 
 internal data class PendingPdf(val key: PdfKey, val title: String? = null, val startTool: PdfStartTool? = null)
@@ -237,6 +237,7 @@ internal fun ScanlyNavigation(
                 if (event.previousScanSaved) {
                     snackbar.showSnackbar(resources.getString(R.string.share_previous_scan_saved))
                 }
+                event.failedImageNames.forEach { name -> snackbar.showSnackbar(resources.getString(R.string.share_image_import_failed, name)) }
                 event.message?.let { snackbar.showSnackbar(resources.getString(it)) }
             }
         }
@@ -444,10 +445,11 @@ internal fun ScanlyNavigation(
                                 startWithText = key.startWithText,
                                 onBack = { if (backStack.lastOrNull() == key) backStack.removeAt(backStack.lastIndex) },
                                 onEdit = { if (backStack.lastOrNull() == key) backStack.add(PageEditorRoute(it)) },
+                                onSign = { if (backStack.lastOrNull() == key) backStack.add(PageEditorRoute(it, startOnSign = true)) },
                             )
                         }
                         entry<PageEditorRoute> { key ->
-                            PageEditorScreen(pageId = key.pageId, onBack = { backStack.removeAt(backStack.lastIndex) })
+                            PageEditorScreen(pageId = key.pageId, startOnSign = key.startOnSign, onBack = { backStack.removeAt(backStack.lastIndex) })
                         }
                         entry<DocumentRoute> { key ->
                             LaunchedEffect(key.documentId) { onDocumentOpened(key.documentId) }

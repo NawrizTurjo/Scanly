@@ -20,4 +20,5 @@
     <string name="pdf_preparing">Preparing PDF…</string>
     <string name="share_import_error">Some shared images could not be imported.</string>
     <string name="share_previous_scan_saved">Previous unsaved scan saved to Library</string>
+    <string name="share_image_import_failed">Could not import %1$s. The format is not supported.</string>
 </resources>

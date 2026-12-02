@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.turjo.paperless.core.data.PdfSaveService
 import dev.turjo.paperless.core.data.SaveResult
 import dev.turjo.paperless.core.data.ReaderRepository
 import dev.turjo.paperless.core.model.OutlineNode
@@ -57,7 +58,7 @@ data class ReaderUiState(
     val activeTab: TabState? get() = tabs.firstOrNull { it.tabId == activeTabId }
 }
 
-enum class ReaderError { ENCRYPTED, OPEN, SAVE }
+enum class ReaderError { ENCRYPTED, OPEN, SAVE, RECOVERED }
 
 @OptIn(FlowPreview::class)
 @HiltViewModel
@@ -68,6 +69,7 @@ class ReaderViewModel @Inject constructor(
     private val annotationRepository: AnnotationRepository? = null,
     private val annotationFiles: ReaderAnnotationFiles? = null,
     private val unlockFiles: ReaderUnlockFiles? = null,
+    private val saves: PdfSaveService? = null,
 ) : ViewModel() {
     private val state = MutableStateFlow(ReaderUiState())
     val uiState = state.asStateFlow()
@@ -95,6 +97,13 @@ class ReaderViewModel @Inject constructor(
     private var savedTabs = emptyList<TabState>() to (null as String?)
 
     init {
+        // A save that a killed process cut short is finished before anything else opens the file.
+        saves?.let { service ->
+            viewModelScope.launch {
+                val restored = try { service.recoverInterrupted() } catch (_: Exception) { 0 }
+                if (restored > 0) state.value = state.value.copy(notice = ReaderError.RECOVERED)
+            }
+        }
         viewModelScope.launch {
             val (tabs, activeId) = attempt(ReaderError.OPEN) {
                 combine(repository.observeTabs(), repository.observeActiveTabId(), ::Pair).first()

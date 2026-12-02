@@ -518,6 +518,7 @@ private val ReaderError.messageResource: Int
         ReaderError.ENCRYPTED -> R.string.reader_encrypted
         ReaderError.OPEN -> R.string.reader_open_error
         ReaderError.SAVE -> R.string.reader_save_error
+        ReaderError.RECOVERED -> R.string.reader_save_recovered
     }
 
 @Composable

@@ -156,9 +156,8 @@ fun CameraScreen(
         rationale = activity.showsCameraRationale()
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(50)) { uris ->
-        model.importImages(uris) { uri, destination ->
-            val input = checkNotNull(context.contentResolver.openInputStream(uri))
-            input.use { source -> destination.outputStream().use { source.copyTo(it) } }
+        model.importImages(uris, { dev.turjo.paperless.core.imaging.imageDisplayName(context.contentResolver, it) }) { uri, destination ->
+            dev.turjo.paperless.core.imaging.ingestImage(context.contentResolver, uri, destination)
         }
     }
     var flash by rememberSaveable { mutableStateOf(CameraFlash.OFF) }
@@ -189,6 +188,9 @@ fun CameraScreen(
                     CameraEvent.Close -> closeCallback()
                     is CameraEvent.Saved -> launch {
                         snackbar.showSnackbar(resources.getString(R.string.camera_saved_to_library, event.title))
+                    }
+                    is CameraEvent.ImportError -> launch {
+                        snackbar.showSnackbar(resources.getString(R.string.camera_import_error, event.name))
                     }
                     CameraEvent.Error -> launch {
                         if (snackbar.currentSnackbarData == null) snackbar.showSnackbar(operationError)

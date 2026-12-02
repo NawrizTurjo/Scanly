@@ -33,7 +33,7 @@ A row says only what was done; nothing here is claimed for a real camera or real
 ## Phone results (owner, nightly 2)
 
 The owner ran the checklist on the Pixel 8 Pro and reported, in their words, that the listed features "mostly work fine" and still need
-UX improvements. They did not give a row-by-row result, so rows in [DEVICE_TEST_CHECKLIST](DEVICE_TEST_CHECKLIST.md) stay unmarked
+UX improvements. They did not give a row-by-row result, so the phone checklist rows stay unmarked
 unless a finding below names them. Two defects came out of it:
 
 | Finding | Cause | Status |

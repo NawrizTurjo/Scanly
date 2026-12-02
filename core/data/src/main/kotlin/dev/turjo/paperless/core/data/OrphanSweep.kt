@@ -76,13 +76,22 @@ class OrphanSweepWorker(context: Context, params: WorkerParameters) : CoroutineW
                 val selection = selectOrphans(
                     listing, dao.pageIds().toSet(), dao.liveDocumentIds().toSet(), System.currentTimeMillis(),
                 )
+                val cutoff = System.currentTimeMillis() - TimeUnit.HOURS.toMillis(24)
+                var versionsDeleted = true
+                for (version in File(context.filesDir, "pages").walkTopDown()) {
+                    if (version.isFile && version.name.startsWith("shrink-version-") &&
+                        version.lastModified() in 1 until cutoff && dao.originalPathReferences(version.path) == 0
+                    ) {
+                        if (!version.delete() && version.exists()) versionsDeleted = false
+                    }
+                }
                 val pagesDeleted = selection.pageIds.map { files.pageDir(it).deleteRecursively() }.all { it }
                 val cacheDeleted = selection.cacheFiles.map { file ->
                     val originalTimestamp = transientFiles[file]
                     (originalTimestamp != null && file.lastModified() != originalTimestamp) ||
                         file.delete() || !file.exists()
                 }.all { it }
-                if (pagesDeleted && cacheDeleted) Result.success() else Result.retry()
+                if (pagesDeleted && cacheDeleted && versionsDeleted) Result.success() else Result.retry()
             }
         }
     }

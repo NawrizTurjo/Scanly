@@ -36,7 +36,7 @@
     <string name="filter_whiteboard">Whiteboard</string>
     <string name="review_options">Review options</string>
     <string name="review_discard_all">Discard all</string>
-    <string name="review_export">Export as PDF or images…</string>
+    <string name="review_export_action">Export</string>
     <string name="review_discard_body">All pages from this scan will be deleted.</string>
     <string name="review_apply_all">Apply to all pages</string>
     <string name="review_add_more">Add more</string>
@@ -83,6 +83,7 @@
     <string name="review_empty">No pages yet. Add a page to continue.</string>
     <string name="viewer_page_position">Page %1$d of %2$d</string>
     <string name="viewer_edit">Edit</string>
+    <string name="viewer_sign">Sign</string>
     <string name="viewer_rotate">Rotate</string>
     <string name="viewer_share">Share</string>
     <string name="viewer_save_image">Save image</string>
