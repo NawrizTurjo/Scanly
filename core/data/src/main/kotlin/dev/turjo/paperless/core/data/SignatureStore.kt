@@ -27,6 +27,7 @@ data class SavedSignature(val id: String, val created: Long, val aspect: Float)
 class SignatureStore @Inject constructor(@ApplicationContext private val context: Context) {
     private val directory = File(context.filesDir, "signature-ink")
     private val index = File(directory, "index.json")
+    private val defaultFile = File(directory, "default.txt")
 
     fun placedFile(id: String): File = placedSignatureFile(context, id)
 
@@ -52,12 +53,36 @@ class SignatureStore @Inject constructor(@ApplicationContext private val context
             try {
                 output.writeAtomically { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
                 writeIndex(entries + signature)
+                // The first signature you keep becomes the default, so Sign can place it with one tap.
+                if (readDefault(entries + signature) == null) writeDefault(signature.id)
             } catch (error: Exception) {
                 output.delete()
                 throw error
             }
             signature
         }
+    }
+
+    /** The signature Sign places with one tap, or null when none is saved. */
+    suspend fun defaultSignature(): SavedSignature? = withContext(Dispatchers.IO) {
+        lock.withLock { readDefault(readIndex()) }
+    }
+
+    suspend fun setDefault(id: String) = withContext(Dispatchers.IO) {
+        lock.withLock {
+            check(readIndex().any { it.id == id }) { "Unknown signature" }
+            writeDefault(id)
+        }
+    }
+
+    private fun readDefault(entries: List<SavedSignature>): SavedSignature? {
+        val id = try { defaultFile.readText().trim() } catch (_: FileNotFoundException) { return null }
+        return entries.firstOrNull { it.id == id }
+    }
+
+    private fun writeDefault(id: String?) {
+        if (id == null) Files.deleteIfExists(defaultFile.toPath())
+        else defaultFile.writeAtomically { it.write(id.toByteArray(Charsets.UTF_8)) }
     }
 
     suspend fun retainForPlacement(id: String): Unit = withContext(Dispatchers.IO) {
@@ -74,8 +99,11 @@ class SignatureStore @Inject constructor(@ApplicationContext private val context
     suspend fun delete(id: String) = withContext(Dispatchers.IO) {
         lock.withLock {
             val source = savedFile(id)
-            writeIndex(readIndex().filterNot { it.id == id })
+            val remaining = readIndex().filterNot { it.id == id }
+            writeIndex(remaining)
             Files.deleteIfExists(source.toPath())
+            // Deleting the default hands the role to the oldest signature that is left.
+            if (readDefault(remaining) == null) writeDefault(remaining.firstOrNull()?.id)
         }
     }
 

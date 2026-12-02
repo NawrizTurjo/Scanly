@@ -4,6 +4,11 @@ import android.graphics.Bitmap
 import android.graphics.Canvas as InkCanvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.ImageDecoder
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -29,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import dev.turjo.paperless.core.designsystem.SolidDialog
 import androidx.compose.ui.window.DialogProperties
 import dev.turjo.paperless.core.data.SavedSignature
+import dev.turjo.paperless.core.data.SignatureInk
 import dev.turjo.paperless.core.data.SignatureStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -55,9 +61,27 @@ fun SignaturePicker(
     var error by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<SavedSignature?>(null) }
+    var defaultId by remember { mutableStateOf<String?>(null) }
+    var photoProblem by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            busy = true
+            photoProblem = false
+            scope.launch {
+                val saved = readerResult { saveSignaturePhoto(context, store, uri) }
+                busy = false
+                if (saved == null) photoProblem = true else onPick(saved)
+            }
+        }
+    }
     LaunchedEffect(store) {
         entries = readerResult { store.list() }
         error = entries == null
+        val default = readerResult { store.defaultSignature() }
+        defaultId = default?.id
+        // With a default signature, Sign places it straight away; the list is one tap away under Change.
+        if (openPadWhenEmpty && default != null) { onPick(default); return@LaunchedEffect }
         if (openPadWhenEmpty && entries?.isEmpty() == true) drawing = true
     }
     if (drawing) {
@@ -92,16 +116,33 @@ fun SignaturePicker(
                             Text(stringResource(R.string.signature_delete))
                         }
                     }
+                    if (signature.id == defaultId) {
+                        Text(stringResource(R.string.signature_is_default), style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary)
+                    } else {
+                        TextButton({
+                            busy = true
+                            scope.launch {
+                                if (readerResult { store.setDefault(signature.id) } != null) defaultId = signature.id
+                                busy = false
+                            }
+                        }, enabled = !busy) { Text(stringResource(R.string.signature_make_default)) }
+                    }
                 }
                 if (entries?.size == SignatureStore.LIMIT) Text(stringResource(R.string.signature_limit))
+                if (photoProblem) Text(stringResource(R.string.signature_photo_error), color = MaterialTheme.colorScheme.error)
+                val room = !busy && entries?.let { it.size < SignatureStore.LIMIT } == true
+                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton({ drawing = true }, enabled = room) { Text(stringResource(R.string.signature_draw)) }
+                    OutlinedButton({
+                        photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    }, enabled = room) { Text(stringResource(R.string.signature_from_photo)) }
+                }
             }
         },
         confirmButton = {
-            TextButton({ drawing = true }, enabled = !busy && entries?.let { it.size < SignatureStore.LIMIT } == true) {
-                Text(stringResource(R.string.signature_new))
-            }
+            TextButton(onDismiss, enabled = !busy) { Text(stringResource(R.string.signature_cancel)) }
         },
-        dismissButton = { TextButton(onDismiss, enabled = !busy) { Text(stringResource(R.string.signature_cancel)) } },
     )
     deleting?.let { signature ->
         AlertDialog(
@@ -301,3 +342,18 @@ internal fun inkBounds(pixels: IntArray, width: Int, height: Int, margin: Int): 
     )
 }
 
+/** Decodes the photo (EXIF rotation applied), lifts the ink off the paper and stores it as a signature. */
+private suspend fun saveSignaturePhoto(context: android.content.Context, store: SignatureStore, uri: Uri): SavedSignature? {
+    val ink = withContext(Dispatchers.Default) {
+        val photo = ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            val side = maxOf(info.size.width, info.size.height)
+            if (side > 2400) decoder.setTargetSize(
+                (info.size.width.toLong() * 2400 / side).toInt().coerceAtLeast(1),
+                (info.size.height.toLong() * 2400 / side).toInt().coerceAtLeast(1),
+            )
+        }
+        try { SignatureInk.fromPhoto(photo) } finally { photo.recycle() }
+    } ?: return null
+    return try { store.save(ink) } finally { ink.recycle() }
+}

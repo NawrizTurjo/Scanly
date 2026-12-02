@@ -18,6 +18,8 @@ User-facing changes for each release. Full notes with download links are on the
 - Reader annotation tools are a slim floating rail on the right edge instead of a bar across the top. It sits on a solid surface, lists Sign, Pen, Highlight, Underline, Strike, Note, Eraser and Scroll with labels, folds down to a "Tools" handle, and opens a small colour and thickness panel beside it for the tools that use them. Undo, Redo and Done are in the app bar. "Sign this PDF" is also in the reader menu and opens the drawing pad straight away when no signature is saved.
 - Tools open the file picker as soon as you pick a tool. Backing out of the picker returns to the tool list. The "Choose PDF" page is gone.
 
+- Sign uses a default signature: the first one you save becomes the default and is armed as soon as you pick Sign. A signature can be drawn or made from a photo of ink on paper (the paper and any shadow are removed). Change swaps it, and the picker marks and changes the default.
+- The annotation rail can be moved: drag its handle up or down, or past a quarter of the screen to the other edge; its options panel moves with it. The hint above the bottom bar disappears after four seconds.
 - Sign is one tap from a scan's page viewer (it opens the editor on the Sign tab) and one tap from the reader menu.
 - Files cards have a visible menu button. Review has Export in its top bar. Tool options with four choices or fewer show as chips.
 - Files remembers the grid or list choice and the sort order. Share and Duplicate ignore a second tap while they run.

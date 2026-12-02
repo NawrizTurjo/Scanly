@@ -44,6 +44,7 @@
     <string name="reader_tip_lock">Screen locked. Long-press anywhere to unlock.</string>
     <string name="reader_tip_tap">Tap the page to hide or show the bars.</string>
     <string name="annotate_title">Annotate</string>
+    <string name="annotate_change_signature">Change</string>
     <string name="annotate_tools">Tools</string>
     <string name="annotate_hide">Hide</string>
     <string name="annotate_undo">Undo</string>
@@ -57,6 +58,11 @@
     <string name="signature_title">Signature</string>
     <string name="signature_saved">Saved signature %1$d</string>
     <string name="signature_limit">You can save up to five signatures.</string>
+    <string name="signature_draw">Draw new</string>
+    <string name="signature_from_photo">From photo</string>
+    <string name="signature_make_default">Make default</string>
+    <string name="signature_is_default">Default signature</string>
+    <string name="signature_photo_error">No signature found in that photo. Use dark ink on plain light paper.</string>
     <string name="signature_new">New signature…</string>
     <string name="signature_delete">Delete</string>
     <string name="signature_delete_saved">Delete this saved signature?</string>

@@ -59,6 +59,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.asImageBitmap
+import kotlin.math.roundToInt
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import dev.turjo.paperless.core.model.Annotation
@@ -72,8 +82,9 @@ private val swatches = listOf(
 
 /**
  * Annotation tools as a slim rail floating at the screen edge, like the markup tools in other PDF apps. It sits on a
- * solid surface so it stays legible over any page, takes about 60 dp of width instead of a bar across the top, and
- * folds down to a single handle. Undo, Redo and Done live in the app bar.
+ * solid surface so it stays legible over any page and folds down to a single handle. Drag the handle to move the
+ * rail up and down, or to the other edge; the options panel moves with it. Undo, Redo and Done live in the app bar.
+ * Fills its parent; only the rail itself takes touches.
  */
 @Composable
 internal fun AnnotationRail(
@@ -91,38 +102,111 @@ internal fun AnnotationRail(
         )
     }
     var collapsed by rememberSaveable { mutableStateOf(false) }
+    var onLeft by rememberSaveable { mutableStateOf(false) }
+    var verticalShift by rememberSaveable { mutableFloatStateOf(0f) }
+    var dragX by remember { mutableFloatStateOf(0f) }
+    val configuration = LocalConfiguration.current
+    val density = LocalDensity.current
+    val screenWidth = with(density) { configuration.screenWidthDp.dp.toPx() }
+    val maxShift = with(density) { (configuration.screenHeightDp.dp / 2 - 150.dp).toPx() }.coerceAtLeast(0f)
     val usesInk = layer.tool.type != null && layer.tool != AnnotationTool.NOTE
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        if (!collapsed && usesInk) {
-            ToolOptions(layer, update)
-            Spacer(Modifier.width(8.dp))
-        }
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 6.dp,
-            shadowElevation = 10.dp,
+    val showOptions = !collapsed && (usesInk || layer.tool == AnnotationTool.SIGNATURE)
+    Box(modifier) {
+        Row(
+            Modifier.align(if (onLeft) Alignment.CenterStart else Alignment.CenterEnd)
+                .padding(horizontal = 8.dp)
+                .offset { IntOffset(dragX.roundToInt(), verticalShift.roundToInt()) },
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.padding(vertical = 6.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                RailButton(
-                    label = stringResource(if (collapsed) R.string.annotate_tools else R.string.annotate_hide),
-                    selected = false,
-                    onClick = { collapsed = !collapsed },
-                ) { Text(if (collapsed) "‹" else "›", style = MaterialTheme.typography.titleLarge) }
-                if (!collapsed) {
-                    for (tool in railTools) {
-                        val selected = layer.tool == tool
-                        RailButton(label = tool.railLabel(), selected = selected, onClick = {
-                            update {
-                                it.copy(
-                                    tool = tool,
-                                    pendingSignature = null,
-                                    signaturePicker = if (tool == AnnotationTool.SIGNATURE) SignaturePickerMode.DRAW_IF_EMPTY else null,
-                                )
-                            }
-                        }) { ToolGlyph(tool) }
+            val panel: @Composable () -> Unit = {
+                if (showOptions) {
+                    if (layer.tool == AnnotationTool.SIGNATURE) {
+                        SignatureOptions(layer, update)
+                    } else {
+                        ToolOptions(layer, update)
                     }
                 }
+            }
+            if (!onLeft) {
+                panel()
+                if (showOptions) Spacer(Modifier.width(8.dp))
+            }
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 6.dp,
+                shadowElevation = 10.dp,
+            ) {
+                Column(Modifier.padding(vertical = 6.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    RailButton(
+                        label = stringResource(if (collapsed) R.string.annotate_tools else R.string.annotate_hide),
+                        selected = false,
+                        onClick = { collapsed = !collapsed },
+                        extra = Modifier.pointerInput(onLeft) {
+                            detectDragGestures(
+                                onDrag = { change, drag ->
+                                    change.consume()
+                                    dragX += drag.x
+                                    verticalShift = (verticalShift + drag.y).coerceIn(-maxShift, maxShift)
+                                },
+                                onDragEnd = {
+                                    // Past a quarter of the screen toward the other edge, the rail moves over to it.
+                                    if (!onLeft && dragX < -screenWidth / 4) onLeft = true
+                                    else if (onLeft && dragX > screenWidth / 4) onLeft = false
+                                    dragX = 0f
+                                },
+                                onDragCancel = { dragX = 0f },
+                            )
+                        },
+                    ) { Text(if (collapsed) (if (onLeft) "›" else "‹") else "⠿", style = MaterialTheme.typography.titleLarge) }
+                    if (!collapsed) {
+                        for (tool in railTools) {
+                            val selected = layer.tool == tool
+                            RailButton(label = tool.railLabel(), selected = selected, onClick = {
+                                update {
+                                    it.copy(
+                                        tool = tool,
+                                        pendingSignature = null,
+                                        signaturePicker = if (tool == AnnotationTool.SIGNATURE) SignaturePickerMode.DRAW_IF_EMPTY else null,
+                                    )
+                                }
+                            }) { ToolGlyph(tool) }
+                        }
+                    }
+                }
+            }
+            if (onLeft) {
+                if (showOptions) Spacer(Modifier.width(8.dp))
+                panel()
+            }
+        }
+    }
+}
+
+/** The signature in hand, with a way to swap it. A default signature is placed as soon as Sign is chosen. */
+@Composable
+private fun SignatureOptions(layer: AnnotationLayer, update: ((AnnotationLayer) -> AnnotationLayer) -> Unit) {
+    val store = rememberSignatureStore()
+    val pending = layer.pendingSignature
+    val image by produceState<android.graphics.Bitmap?>(null, pending?.id) {
+        value = pending?.let { readerResult { store.bitmap(it.id) } }
+    }
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 6.dp,
+        shadowElevation = 10.dp,
+    ) {
+        Column(Modifier.padding(10.dp).width(112.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val bitmap = image
+            if (bitmap != null) {
+                androidx.compose.foundation.Image(
+                    bitmap.asImageBitmap(), stringResource(R.string.annotate_sign),
+                    Modifier.fillMaxWidth().height(44.dp).background(Color.White, RoundedCornerShape(8.dp)).padding(4.dp),
+                )
+            }
+            TextButton({ update { it.copy(signaturePicker = SignaturePickerMode.PICK) } }) {
+                Text(stringResource(R.string.annotate_change_signature))
             }
         }
     }
@@ -146,10 +230,13 @@ private fun AnnotationTool.railLabel(): String = when (this) {
 }
 
 @Composable
-private fun RailButton(label: String, selected: Boolean, onClick: () -> Unit, glyph: @Composable () -> Unit) {
+private fun RailButton(
+    label: String, selected: Boolean, onClick: () -> Unit, extra: Modifier = Modifier, glyph: @Composable () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     Column(
         Modifier.width(60.dp).heightIn(min = 52.dp)
+            .then(extra)
             .clip(RoundedCornerShape(20.dp))
             .background(if (selected) colors.secondaryContainer else Color.Transparent)
             .clickable(role = Role.Button, onClick = onClick)
@@ -233,7 +320,10 @@ private fun ToolOptions(layer: AnnotationLayer, update: ((AnnotationLayer) -> An
     }
 }
 
-/** A short instruction for tools that have no options, shown as a small pill above the bottom bar. */
+/**
+ * A short instruction for the chosen tool, shown above the bottom bar for a few seconds and gone after that.
+ * It comes back when you pick another tool or the signature in hand changes.
+ */
 @Composable
 internal fun AnnotationHint(layer: AnnotationLayer, modifier: Modifier = Modifier) {
     val hint = when (layer.tool) {
@@ -242,8 +332,15 @@ internal fun AnnotationHint(layer: AnnotationLayer, modifier: Modifier = Modifie
         AnnotationTool.ERASER -> R.string.annotate_hint_eraser
         AnnotationTool.NOTE -> R.string.annotate_hint_note
         AnnotationTool.MOVE -> R.string.annotate_hint_move
-        else -> return
+        else -> null
     }
+    var visible by remember { mutableStateOf(true) }
+    LaunchedEffect(hint) {
+        visible = true
+        kotlinx.coroutines.delay(HINT_MILLIS)
+        visible = false
+    }
+    if (hint == null || !visible) return
     Surface(
         modifier,
         shape = RoundedCornerShape(20.dp),
@@ -254,6 +351,8 @@ internal fun AnnotationHint(layer: AnnotationLayer, modifier: Modifier = Modifie
         Text(stringResource(hint), Modifier.padding(horizontal = 16.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyMedium)
     }
 }
+
+private const val HINT_MILLIS = 4000L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

@@ -47,4 +47,25 @@ class SignatureStoreTest {
             bitmap.recycle()
         }
     }
+
+    @Test
+    fun theFirstSavedSignatureIsTheDefaultAndDeletingItPassesTheRoleOn() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val store = SignatureStore(context)
+        val bitmap = Bitmap.createBitmap(8, 4, Bitmap.Config.ARGB_8888)
+        try {
+            assertNull(store.defaultSignature())
+            val first = store.save(bitmap)
+            val second = store.save(bitmap)
+            assertEquals(first, store.defaultSignature())
+            store.setDefault(second.id)
+            assertEquals(second, SignatureStore(context).defaultSignature())
+            store.delete(second.id)
+            assertEquals(first, store.defaultSignature())
+            store.delete(first.id)
+            assertNull(store.defaultSignature())
+        } finally {
+            bitmap.recycle()
+        }
+    }
 }

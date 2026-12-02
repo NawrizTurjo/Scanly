@@ -499,9 +499,7 @@ fun ReaderScreen(
             AnnotationRail(
                 annotationLayer,
                 { viewModel.editAnnotations(tab.tabId, it) },
-                Modifier.align(Alignment.CenterEnd)
-                    .windowInsetsPadding(systemBars.only(WindowInsetsSides.End))
-                    .padding(end = 8.dp),
+                Modifier.matchParentSize().windowInsetsPadding(systemBars.only(WindowInsetsSides.Horizontal)),
             )
             AnnotationHint(
                 annotationLayer,
