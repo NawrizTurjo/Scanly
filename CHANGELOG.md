@@ -14,6 +14,10 @@ User-facing changes for each release. Full notes with download links are on the
 - Cards and shortcut tiles on Home and Files press in slightly under your finger.
 - Automatic builds: pushing a version tag builds, signs, patches and publishes a release (see docs/release/RELEASING.md).
 
+### Changed
+- Reader annotation bar redesigned. Sign is pinned beside the tool row so it is always one tap away, Undo, Redo and Done sit on the title row, colours and thickness show only for tools that use them, and the other tools show a one-line hint. "Sign this PDF" is also in the reader menu and opens the drawing pad straight away when no signature is saved.
+- Tools open the file picker as soon as you pick a tool. Backing out of the picker returns to the tool list. The "Choose PDF" page is gone.
+
 ### Fixed
 - ID cards: the merged sheet follows edits to its sides. It shows as updating while a side renders, rebuilds after a side is deleted, repairs itself when a refresh was interrupted, and a saved group split can no longer cut a card's sheet away from its sides.
 - ID cards: a crop that is not card-shaped keeps its proportions in the sheet instead of being stretched.

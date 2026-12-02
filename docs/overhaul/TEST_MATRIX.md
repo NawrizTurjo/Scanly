@@ -30,6 +30,17 @@ A row says only what was done; nothing here is claimed for a real camera or real
 | Scan speed baseline (12 MP page, x86_64 emulator) | ScanSpeedTest | Full detection 1.8 to 2.1 s; refine from a live hint 0.12 s; render 0.45 to 0.85 s |
 | Unit gate | `./gradlew assembleDebug testDebugUnitTest lint` locally and in CI | Green |
 
+## Phone results (owner, nightly 2)
+
+The owner ran the checklist on the Pixel 8 Pro and reported, in their words, that the listed features "mostly work fine" and still need
+UX improvements. They did not give a row-by-row result, so rows in [DEVICE_TEST_CHECKLIST](DEVICE_TEST_CHECKLIST.md) stay unmarked
+unless a finding below names them. Two defects came out of it:
+
+| Finding | Cause | Status |
+|---|---|---|
+| Signature is hard to reach, and so are the other annotations. The annotate menu looks bad | The tool chips scrolled sideways inside a card, with Signature last and off screen; a second tonal card stacked on the glass bar; colours and thickness showed for tools that do not use them | Annotation bar rebuilt (title row with Undo, Redo, Done; Sign pinned; hint line). "Sign this PDF" added to the reader menu. Emulator-verified for both routes. Needs the owner to judge the look on the phone |
+| Choosing a tool opens a page whose only content is a Choose PDF button | The picker was behind a button | The picker opens with the tool. Cancel returns to the tool list. Emulator-verified for Compress, cancel and pick |
+
 ## Not tested at all in this cycle
 
 Real camera behaviour, auto-capture timing, flash, book and whiteboard modes, batch scanning on a phone; image import of HEIC, WebP and

@@ -41,6 +41,15 @@
     <string name="reader_cancel_link">Cancel</string>
     <string name="reader_tip_lock">Screen locked. Long-press anywhere to unlock.</string>
     <string name="reader_tip_tap">Tap the page to hide or show the bars.</string>
+    <string name="annotate_title">Annotate</string>
+    <string name="annotate_undo">Undo</string>
+    <string name="annotate_redo">Redo</string>
+    <string name="annotate_done">Done</string>
+    <string name="annotate_sign">Sign</string>
+    <string name="annotate_hint_move">Scroll and zoom. Nothing is drawn.</string>
+    <string name="annotate_hint_eraser">Drag across a mark to erase it.</string>
+    <string name="annotate_hint_note">Tap the page where the note goes.</string>
+    <string name="reader_sign">Sign this PDF</string>
     <string name="signature_title">Signature</string>
     <string name="signature_saved">Saved signature %1$d</string>
     <string name="signature_limit">You can save up to five signatures.</string>

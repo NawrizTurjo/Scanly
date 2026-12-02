@@ -6,7 +6,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import dev.turjo.paperless.core.designsystem.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import dev.turjo.paperless.core.designsystem.ModalBottomSheet
@@ -72,66 +76,92 @@ internal fun AnnotationToolbar(
             },
         )
     }
-    Surface(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-        shape = MaterialTheme.shapes.large,
-        tonalElevation = 4.dp,
-        shadowElevation = 4.dp,
+    // The glass bar above already draws the background, so there is no card of its own here.
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Column(Modifier.padding(horizontal = 6.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
-                    for (tool in AnnotationTool.entries) {
-                        FilterChip(
-                            selected = layer.tool == tool,
-                            onClick = {
-                                update {
-                                    it.copy(
-                                        tool = tool,
-                                        pendingSignature = null,
-                                        signaturePicker = SignaturePickerMode.PICK.takeIf { tool == AnnotationTool.SIGNATURE },
-                                    )
-                                }
-                            },
-                            label = {
-                                Text(if (tool == AnnotationTool.SIGNATURE) stringResource(R.string.signature_title) else tool.label)
-                            },
-                            modifier = Modifier.padding(horizontal = 2.dp),
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.annotate_title),
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            TextButton({ stepHistory(false) }, enabled = layer.undo.isNotEmpty()) { Text(stringResource(R.string.annotate_undo)) }
+            TextButton({ stepHistory(true) }, enabled = layer.redo.isNotEmpty()) { Text(stringResource(R.string.annotate_redo)) }
+            Button(done, Modifier.padding(start = 4.dp)) { Text(stringResource(R.string.annotate_done)) }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            // Signing stays outside the scrolling row so it is always one tap away.
+            FilterChip(
+                selected = layer.tool == AnnotationTool.SIGNATURE,
+                onClick = {
+                    update {
+                        it.copy(
+                            tool = AnnotationTool.SIGNATURE,
+                            pendingSignature = null,
+                            signaturePicker = SignaturePickerMode.DRAW_IF_EMPTY,
                         )
                     }
+                },
+                label = { Text(stringResource(R.string.annotate_sign)) },
+            )
+            Spacer(Modifier.width(8.dp))
+            Row(
+                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                for (tool in AnnotationTool.entries) {
+                    if (tool == AnnotationTool.SIGNATURE) continue
+                    FilterChip(
+                        selected = layer.tool == tool,
+                        onClick = { update { it.copy(tool = tool, pendingSignature = null, signaturePicker = null) } },
+                        label = { Text(tool.label) },
+                    )
                 }
-                TextButton(done) { Text("Done") }
             }
-            Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                if (layer.tool != AnnotationTool.SIGNATURE) {
-                    for ((name, value) in swatches) {
-                        Surface(
-                            Modifier.size(48.dp).padding(7.dp)
-                                .semantics { contentDescription = name; selected = layer.color == value }
-                                .clickable(role = Role.Button) { update { it.copy(color = value) } },
-                            shape = CircleShape,
-                            color = Color(value),
-                            border = if (layer.color == value) androidx.compose.foundation.BorderStroke(
-                                2.dp, MaterialTheme.colorScheme.onSurface,
-                            ) else null,
-                            content = {},
-                        )
-                    }
-                    for ((label, width) in listOf("Thin" to 1.5f, "Medium" to 3f, "Thick" to 6f)) {
-                        FilterChip(layer.width == width, { update { it.copy(width = width) } }, { Text(label) },
-                            modifier = Modifier.padding(horizontal = 2.dp))
-                    }
+        }
+        val usesInk = layer.tool.type != null && layer.tool != AnnotationTool.NOTE
+        if (usesInk) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                for ((name, value) in swatches) {
+                    Surface(
+                        Modifier.size(44.dp).padding(6.dp)
+                            .semantics { contentDescription = name; selected = layer.color == value }
+                            .clickable(role = Role.Button) { update { it.copy(color = value) } },
+                        shape = CircleShape,
+                        color = Color(value),
+                        border = if (layer.color == value) androidx.compose.foundation.BorderStroke(
+                            2.dp, MaterialTheme.colorScheme.onSurface,
+                        ) else null,
+                        content = {},
+                    )
                 }
-                TextButton({ stepHistory(false) }, enabled = layer.undo.isNotEmpty()) { Text("Undo") }
-                TextButton({ stepHistory(true) }, enabled = layer.redo.isNotEmpty()) { Text("Redo") }
+                Spacer(Modifier.width(8.dp))
+                for ((label, width) in listOf("Thin" to 1.5f, "Medium" to 3f, "Thick" to 6f)) {
+                    FilterChip(
+                        layer.width == width, { update { it.copy(width = width) } }, { Text(label) },
+                        modifier = Modifier.padding(horizontal = 2.dp),
+                    )
+                }
             }
-            if (layer.tool == AnnotationTool.SIGNATURE) {
-                Text(
-                    stringResource(if (layer.pendingSignature == null) R.string.signature_edit_hint else R.string.signature_place_hint),
-                    Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                )
+        } else {
+            val hint = when (layer.tool) {
+                AnnotationTool.SIGNATURE ->
+                    if (layer.pendingSignature == null) R.string.signature_edit_hint else R.string.signature_place_hint
+                AnnotationTool.ERASER -> R.string.annotate_hint_eraser
+                AnnotationTool.NOTE -> R.string.annotate_hint_note
+                else -> R.string.annotate_hint_move
             }
+            Text(
+                stringResource(hint),
+                Modifier.padding(vertical = 8.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

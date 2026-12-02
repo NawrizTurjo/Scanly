@@ -433,7 +433,7 @@ fun ReaderScreen(
                             if (tab != null && document != null) {
                                 TextButton({
                                     viewModel.editAnnotations(tab.tabId) { it.copy(editing = true) }
-                                }, enabled = annotationLayer != null) { Text("Annotate") }
+                                }, enabled = annotationLayer != null) { Text(stringResource(R.string.annotate_title)) }
                                 ReaderIcon("⌕", "Search") { searchMode = true }
                                 ReaderIcon("☰", "Bookmarks") { showOutline = true }
                                 ReaderMenu(
@@ -447,6 +447,16 @@ fun ReaderScreen(
                                     onCrop = { crops[tab.tabId] = it },
                                     onSplit = { splitRequested = !splitRequested },
                                     onLock = { changeChrome(ReaderChrome.LOCKED) },
+                                    onSign = {
+                                        viewModel.editAnnotations(tab.tabId) {
+                                            it.copy(
+                                                editing = true,
+                                                tool = AnnotationTool.SIGNATURE,
+                                                pendingSignature = null,
+                                                signaturePicker = SignaturePickerMode.DRAW_IF_EMPTY,
+                                            )
+                                        }
+                                    },
                                 )
                             }
                         },
@@ -576,13 +586,17 @@ private fun ReaderMenu(
     tab: TabState, crop: CropMode, landscape: Boolean, split: Boolean,
     tone: PageTone, toneReady: Boolean,
     onViewMode: () -> Unit, onTone: (PageTone) -> Unit, onThumbnails: () -> Unit,
-    onCrop: (CropMode) -> Unit, onSplit: () -> Unit, onLock: () -> Unit,
+    onCrop: (CropMode) -> Unit, onSplit: () -> Unit, onLock: () -> Unit, onSign: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     var showTones by remember { mutableStateOf(false) }
     Box {
         ReaderIcon("⋮", stringResource(R.string.reader_options)) { expanded = true }
         DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.reader_sign)) },
+                onClick = { expanded = false; onSign() },
+            )
             CropMode.entries.forEach { mode ->
                 DropdownMenuItem(
                     text = { Text("Crop margins · ${mode.label}" + if (crop == mode) " ✓" else "") },

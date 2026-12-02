@@ -92,11 +92,29 @@ private fun ToolFlow(
     val context = LocalContext.current
     var batchTool by rememberSaveable { mutableStateOf(Tool.COMPRESS) }
     val operation = if (tool == Tool.BATCH) batchTool else tool
+    // Choosing a file is the first step of every tool, so the picker opens as soon as the tool does. Backing out
+    // of it with nothing chosen returns to the tool list instead of leaving a page whose only button is "Choose".
+    val nothingChosen = state.inputs.isEmpty() && state.outputs.isEmpty() && !state.busy && state.batchId == null
     val single = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { model.pick(listOf(it)) }
+        if (uri != null) model.pick(listOf(uri)) else if (nothingChosen) model.back()
     }
-    val multiple = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments(), model::pick)
-    val photo = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(), model::pick)
+    val multiple = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) model.pick(uris) else if (nothingChosen) model.back()
+    }
+    val photo = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
+        if (uris.isNotEmpty()) model.pick(uris) else if (nothingChosen) model.back()
+    }
+    var pickerOpened by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(tool) {
+        if (!pickerOpened && tool != Tool.BATCH && nothingChosen && state.error == null) {
+            pickerOpened = true
+            when (tool) {
+                Tool.FROM_IMAGES -> photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                Tool.MERGE, Tool.WIDTH -> multiple.launch(pdf)
+                else -> single.launch(pdf)
+            }
+        }
+    }
     val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         uri?.let { model.pickFolder(it) }
     }
