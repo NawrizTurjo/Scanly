@@ -36,23 +36,23 @@ class ReaderOutlineFiles internal constructor(
         saves,
     )
 
-    internal suspend fun read(key: PdfKey) = withSource(key) { Outlines.read(it) }
+    internal suspend fun read(key: PdfKey, unlocked: File? = null) = withSource(key, unlocked) { Outlines.read(it) }
 
-    internal suspend fun suggest(key: PdfKey) = withSource(key) { ChapterSuggester.suggest(it) }
+    internal suspend fun suggest(key: PdfKey, unlocked: File? = null) = withSource(key, unlocked) { ChapterSuggester.suggest(it) }
 
-    internal suspend fun save(key: PdfKey, outline: List<OutlineNode>, overwrite: Boolean): SaveResult =
+    internal suspend fun save(key: PdfKey, outline: List<OutlineNode>, overwrite: Boolean, unlocked: File? = null): SaveResult =
         withContext(Dispatchers.IO) {
             val destination = output()
             try {
-                withSource(key) { write(it, outline, destination) }
+                withSource(key, unlocked) { write(it, outline, destination) }
                 if (overwrite) saves.replaceExternal(key, destination) else saves.saveCopy(key, destination)
             } finally {
                 destination.delete()
             }
         }
 
-    private suspend fun <T> withSource(key: PdfKey, action: suspend (File) -> T): T = withContext(Dispatchers.IO) {
-        val input = source(key)
+    private suspend fun <T> withSource(key: PdfKey, unlocked: File? = null, action: suspend (File) -> T): T = withContext(Dispatchers.IO) {
+        val input = unlocked?.let { Source(it) } ?: source(key)
         try {
             action(input.file)
         } finally {

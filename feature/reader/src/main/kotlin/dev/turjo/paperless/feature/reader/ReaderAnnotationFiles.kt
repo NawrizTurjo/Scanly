@@ -19,8 +19,8 @@ class ReaderAnnotationFiles @Inject constructor(
     private val saves: PdfSaveService,
     private val signatures: SignatureStore,
 ) {
-    internal suspend fun save(key: PdfKey, marks: List<Annotation>) = withContext(Dispatchers.IO) {
-        val input = readerSource(context, repository, key)
+    internal suspend fun save(key: PdfKey, marks: List<Annotation>, unlocked: File? = null) = withContext(Dispatchers.IO) {
+        val input = unlocked?.let { ReaderOutlineFiles.Source(it) } ?: readerSource(context, repository, key)
         try {
             val output = File.createTempFile("reader-annotations-", ".pdf", context.cacheDir)
             try {

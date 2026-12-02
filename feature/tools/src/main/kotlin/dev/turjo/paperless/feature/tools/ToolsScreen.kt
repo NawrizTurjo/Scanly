@@ -56,14 +56,22 @@ fun ToolsScreen(
     val model = toolsModel(initialTool = initialTool)
     val state by model.state.collectAsStateWithLifecycle()
     val tool = state.tool
-    BackHandler(tool != null, model::back)
+    val back: () -> Unit = {
+        if (initialTool != null && !state.busy && state.outputs.isEmpty() && state.batchId == null) {
+            onClose?.invoke()
+            Unit
+        } else {
+            model.back()
+        }
+    }
+    BackHandler(tool != null, back)
     ScanlyScaffold(
         Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(tool?.title ?: R.string.tools_title)) },
                 navigationIcon = {
-                    val back = if (tool != null) model::back else onClose
+                    val back = if (tool != null) back else onClose
                     if (back != null) TextButton(onClick = back) { Text(stringResource(R.string.tools_back)) }
                 },
             )
@@ -74,7 +82,7 @@ fun ToolsScreen(
             if (tool == null) {
                 ToolsLanding(model, onOpenPdf)
             } else {
-                ToolFlow(tool, state, model, onOpenPdf, onAdjustImages)
+                ToolFlow(tool, state, model, onOpenPdf, onAdjustImages, back)
             }
         }
     }
@@ -88,6 +96,7 @@ private fun ToolFlow(
     model: ToolsModel,
     open: (File) -> Unit,
     onAdjustImages: ((List<Uri>) -> Unit)?,
+    back: () -> Unit,
 ) {
     val context = LocalContext.current
     var batchTool by rememberSaveable { mutableStateOf(Tool.COMPRESS) }
@@ -96,13 +105,13 @@ private fun ToolFlow(
     // of it with nothing chosen returns to the tool list instead of leaving a page whose only button is "Choose".
     val nothingChosen = state.inputs.isEmpty() && state.outputs.isEmpty() && !state.busy && state.batchId == null
     val single = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) model.pick(listOf(uri)) else if (nothingChosen) model.back()
+        if (uri != null) model.pick(listOf(uri)) else if (nothingChosen) back()
     }
     val multiple = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isNotEmpty()) model.pick(uris) else if (nothingChosen) model.back()
+        if (uris.isNotEmpty()) model.pick(uris) else if (nothingChosen) back()
     }
     val photo = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
-        if (uris.isNotEmpty()) model.pick(uris) else if (nothingChosen) model.back()
+        if (uris.isNotEmpty()) model.pick(uris) else if (nothingChosen) back()
     }
     var pickerOpened by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(tool) {
@@ -196,6 +205,7 @@ private fun ToolFlow(
                 }
             }
             state.outputs.isNotEmpty() -> {
+                item { TextButton(onClick = model::back) { Text(stringResource(R.string.tools_edit_inputs)) } }
                 items(state.outputs) {
                     if (tool == Tool.COMPRESS) {
                         val before = state.inputBytes
@@ -415,3 +425,4 @@ internal fun toolsModel(key: String? = null, initialTool: String? = null): Tools
         }
     })
 }
+

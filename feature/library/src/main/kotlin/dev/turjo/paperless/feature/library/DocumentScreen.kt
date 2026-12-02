@@ -176,7 +176,8 @@ fun DocumentScreen(
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.library_duplicate)) },
+                                text = { Text(stringResource(if (state.duplicating) R.string.library_duplicating else R.string.library_duplicate)) },
+                                enabled = !state.duplicating,
                                 onClick = { moreMenu = false; model.duplicate() },
                             )
                             DropdownMenuItem(

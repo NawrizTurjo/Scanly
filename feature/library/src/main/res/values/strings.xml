@@ -30,7 +30,7 @@
     <string name="detail_delete_document">Delete document</string>
     <string name="detail_delete_message">Move this document to the recycle bin?</string>
     <string name="detail_last_page_message">This is the last page. Delete the document?</string>
-    <string name="detail_delete">Delete</string>
+    <string name="detail_delete">Move to recycle bin</string>
     <string name="detail_rotate_left">Rotate left</string>
     <string name="detail_rotate_right">Rotate right</string>
     <string name="detail_save">Save</string>
@@ -63,6 +63,7 @@
     <string name="library_move">Move</string>
     <string name="library_move_to_folder">Move to folder</string>
     <string name="library_duplicate">Duplicate</string>
+    <string name="library_duplicating">Duplicating…</string>
     <string name="library_duplicate_done">Document duplicated</string>
     <string name="library_bin">Recycle bin</string>
     <string name="library_bin_empty">Recycle bin is empty</string>
@@ -115,4 +116,5 @@
     <string name="detail_apply_all">Apply to all pages</string>
     <string name="library_no_search_matches">No matches for &quot;%1$s&quot;</string>
     <string name="library_clear_search">Clear search</string>
+    <string name="library_preparing">Preparing…</string>
 </resources>

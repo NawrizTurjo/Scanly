@@ -2,6 +2,7 @@ package dev.turjo.paperless.feature.reader
 
 import android.net.Uri
 import android.graphics.PointF
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -16,6 +17,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.turjo.paperless.core.data.AnnotationDrafts
 import dev.turjo.paperless.core.data.PdfSaveService
 import dev.turjo.paperless.core.data.SaveResult
 import dev.turjo.paperless.core.data.ReaderRepository
@@ -43,6 +45,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 data class ReaderUiState(
     val restoring: Boolean = true,
@@ -58,7 +61,7 @@ data class ReaderUiState(
     val activeTab: TabState? get() = tabs.firstOrNull { it.tabId == activeTabId }
 }
 
-enum class ReaderError { ENCRYPTED, OPEN, SAVE, RECOVERED }
+enum class ReaderError { ENCRYPTED, OPEN, SAVE, RECOVERED, DRAFT_RESTORED }
 
 @OptIn(FlowPreview::class)
 @HiltViewModel
@@ -70,6 +73,7 @@ class ReaderViewModel @Inject constructor(
     private val annotationFiles: ReaderAnnotationFiles? = null,
     private val unlockFiles: ReaderUnlockFiles? = null,
     private val saves: PdfSaveService? = null,
+    private val annotationDrafts: AnnotationDrafts? = null,
 ) : ViewModel() {
     private val state = MutableStateFlow(ReaderUiState())
     val uiState = state.asStateFlow()
@@ -84,6 +88,7 @@ class ReaderViewModel @Inject constructor(
     private val layerObservers = mutableMapOf<String, Job>()
     private val layerGestures = mutableMapOf<String, Job>()
 
+    internal val searchModes = mutableStateMapOf<String, Boolean>()
     internal val searches = mutableStateMapOf<String, SearchState>()
     internal val crops = mutableStateMapOf<String, CropMode>()
     internal val drafts = mutableStateMapOf<String, OutlineDraft>()
@@ -97,6 +102,25 @@ class ReaderViewModel @Inject constructor(
     private var savedTabs = emptyList<TabState>() to (null as String?)
 
     init {
+        // Marks that are not saved yet are written out as they change, so a killed process cannot take them.
+        annotationDrafts?.let { store ->
+            viewModelScope.launch {
+                snapshotFlow { annotationLayers.toMap() }
+                    .debounce(400)
+                    .collect { layers ->
+                        withContext(Dispatchers.IO) {
+                            for ((tabId, layer) in layers) {
+                                try {
+                                    if (layer.dirty && !layer.saving) store.save(tabId, layer.marks)
+                                    else if (!layer.dirty && !layer.saving) store.delete(tabId)
+                                } catch (_: Exception) {
+                                    // A draft that cannot be written must not break drawing.
+                                }
+                            }
+                        }
+                    }
+            }
+        }
         // A save that a killed process cut short is finished before anything else opens the file.
         saves?.let { service ->
             viewModelScope.launch {
@@ -161,8 +185,10 @@ class ReaderViewModel @Inject constructor(
             state.filter { !it.restoring }
                 .map { it.tabs to it.activeTabId }
                 .distinctUntilChanged()
-                .debounce(500)
-                .collect { snapshot ->
+                .collectLatest { snapshot ->
+                    val structure = snapshot.first.map { it.tabId to it.pdfKey } to snapshot.second
+                    val savedStructure = savedTabs.first.map { it.tabId to it.pdfKey } to savedTabs.second
+                    if (structure == savedStructure) delay(500)
                     if (snapshot != savedTabs) {
                         attempt(ReaderError.SAVE) {
                             repository.saveTabs(snapshot.first, snapshot.second)
@@ -244,16 +270,31 @@ class ReaderViewModel @Inject constructor(
         }
     }
 
-    internal suspend fun readOutline(key: PdfKey) = readerResult { requireNotNull(outlineFiles).read(key) }
+    fun rebindExternal(id: String, uri: Uri, title: String) {
+        viewModelScope.launch {
+            val key = attempt(ReaderError.OPEN) { repository.registerExternal(uri, title) } ?: return@launch
+            val current = state.value
+            if (current.tabs.none { it.tabId == id }) return@launch
+            releaseAnnotations(id)
+            val tabs = current.tabs.map { if (it.tabId == id) it.copy(pdfKey = key, title = title) else it }
+            if (current.activeTabId == id) select(tabs, id) else state.value = current.copy(tabs = tabs)
+        }
+    }
 
-    internal suspend fun suggestOutline(key: PdfKey) = readerResult { requireNotNull(outlineFiles).suggest(key) }
+    private fun unlockedFile(id: String) = unlockedKeys[id]?.let { unlockFiles?.file(it) }
+
+    internal suspend fun readOutline(key: PdfKey) = readerResult { requireNotNull(outlineFiles).read(key, state.value.activeTabId?.let(::unlockedFile)) }
+
+    internal suspend fun suggestOutline(key: PdfKey) = readerResult { requireNotNull(outlineFiles).suggest(key, state.value.activeTabId?.let(::unlockedFile)) }
 
     internal suspend fun saveOutline(id: String, nodes: List<OutlineNode>, overwrite: Boolean): Boolean {
         val tab = state.value.tabs.firstOrNull { it.tabId == id } ?: return false
-        val result = readerResult { requireNotNull(outlineFiles).save(tab.pdfKey, nodes, overwrite) }
+        val unlocked = unlockedFile(id)
+        val replace = overwrite && unlocked == null
+        val result = readerResult { requireNotNull(outlineFiles).save(tab.pdfKey, nodes, replace, unlocked) }
         if (result !is SaveResult.Saved) return false
-        val title = if (overwrite) tab.title else tab.title.substringBeforeLast('.') + " (edited).pdf"
-        val key = if (overwrite) tab.pdfKey else readerResult {
+        val title = if (replace) tab.title else tab.title.substringBeforeLast('.') + " (edited).pdf"
+        val key = if (replace) tab.pdfKey else readerResult {
             repository.registerExternal(result.uri, title)
         } ?: return false
         drafts.remove(id)
@@ -263,7 +304,10 @@ class ReaderViewModel @Inject constructor(
         }
         val current = state.value
         val updated = current.tabs.map { if (it.tabId == id) it.copy(pdfKey = key, title = title) else it }
-        if (key != tab.pdfKey) releaseAnnotations(id)
+        if (key != tab.pdfKey) {
+            unlockedKeys.remove(id)?.let { unlockFiles?.discard(it) }
+            releaseAnnotations(id)
+        }
         searches[id]?.let { searches[id] = SearchState(it.query, status = if (it.query.isBlank()) null else SearchStatus.PENDING) }
         secondaryPositions.remove(id)
         if (current.activeTabId == id) select(updated, id) else state.value = current.copy(tabs = updated)
@@ -313,8 +357,10 @@ class ReaderViewModel @Inject constructor(
         val index = current.tabs.indexOfFirst { it.tabId == id }
         if (index < 0) return
         releaseAnnotations(id)
+        annotationDrafts?.let { store -> viewModelScope.launch(Dispatchers.IO) { try { store.delete(id) } catch (_: Exception) { } } }
         unlockedKeys.remove(id)?.let { unlockFiles?.discard(it) }
         searches.remove(id)
+        searchModes.remove(id)
         crops.remove(id)
         drafts.remove(id)
         secondaryPositions.remove(id)
@@ -332,7 +378,15 @@ class ReaderViewModel @Inject constructor(
                 annotationRepository.observe(key).collect { saved ->
                     val layer = annotationLayers[id]
                     if (layer == null) {
-                        annotationLayers[id] = AnnotationLayer(saved)
+                        val draft = withContext(Dispatchers.IO) {
+                            try { annotationDrafts?.load(id) } catch (_: Exception) { null }
+                        }
+                        if (draft != null && draft != saved) {
+                            annotationLayers[id] = AnnotationLayer(saved, marks = draft, editing = true)
+                            state.value = state.value.copy(notice = ReaderError.DRAFT_RESTORED)
+                        } else {
+                            annotationLayers[id] = AnnotationLayer(saved)
+                        }
                     } else if (!layer.dirty && !layer.saving && layer.saved != saved) {
                         annotationLayers[id] = layer.copy(saved = saved, marks = saved, undo = emptyList(), redo = emptyList())
                     }
@@ -396,7 +450,7 @@ class ReaderViewModel @Inject constructor(
         viewModelScope.launch {
             val success = attempt(ReaderError.SAVE) {
                 if (flatten) {
-                    val result = requireNotNull(annotationFiles).save(tab.pdfKey, layer.marks)
+                    val result = requireNotNull(annotationFiles).save(tab.pdfKey, layer.marks, unlockedFile(id))
                     if (result !is SaveResult.Saved) error("Could not save an annotated PDF")
                     val title = tab.title.substringBeforeLast('.') + " (edited).pdf"
                     val key = repository.registerExternal(result.uri, title)

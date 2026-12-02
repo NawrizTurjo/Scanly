@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
@@ -78,7 +79,7 @@ fun SettingsScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
         // Scrolls under the (glass) bars: the padding sits inside the scrolling column.
-        Column(Modifier.consumeWindowInsets(padding).verticalScroll(rememberScrollState()).padding(padding)) {
+        Column(Modifier.consumeWindowInsets(padding).imePadding().verticalScroll(rememberScrollState()).padding(padding)) {
             val settings = state.settings
             var editedPattern by rememberSaveable { mutableStateOf<String?>(null) }
             val pattern = editedPattern ?: settings.autoNamePattern

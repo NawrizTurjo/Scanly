@@ -115,4 +115,5 @@
     <string name="tools_choose_pdfs_again">Choose PDFs again</string>
     <string name="tools_merge_minimum">Choose at least two PDFs.</string>
     <string name="tools_merge_pdfs">Merge PDFs</string>
+    <string name="tools_edit_inputs">Edit inputs</string>
 </resources>

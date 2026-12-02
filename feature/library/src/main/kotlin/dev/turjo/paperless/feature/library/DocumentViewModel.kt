@@ -38,6 +38,7 @@ internal data class DocumentState(
     val savingOrder: Boolean = false,
     val orderRevision: Int = 0,
     val duplicationCount: Int = 0,
+    val duplicating: Boolean = false,
 )
 
 @HiltViewModel(assistedFactory = DocumentViewModel.Factory::class)
@@ -140,11 +141,21 @@ internal class DocumentViewModel @AssistedInject constructor(
         }
     }
 
-    fun duplicate() = change {
-        val pageIds = state.value.document?.pages?.map { it.id }.orEmpty()
-        processing.awaitIdle(pageIds)
-        documents.duplicate(id)
-        mutableState.update { it.copy(duplicationCount = it.duplicationCount + 1) }
+    fun duplicate() {
+        if (state.value.duplicating) return
+        mutableState.update { it.copy(duplicating = true) }
+        reportFailure {
+            try {
+                mutations.withLock {
+                    val pageIds = state.value.document?.pages?.map { it.id }.orEmpty()
+                    processing.awaitIdle(pageIds)
+                    documents.duplicate(id)
+                    mutableState.update { it.copy(duplicationCount = it.duplicationCount + 1) }
+                }
+            } finally {
+                mutableState.update { it.copy(duplicating = false) }
+            }
+        }
     }
 
     fun moveToFolder(folderId: String?) = change { folders.moveDocuments(setOf(id), folderId) }

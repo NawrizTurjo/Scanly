@@ -219,12 +219,14 @@ class ReaderViewModelTest {
         runCurrent()
         val expectedTabs = vm.uiState.value.tabs
 
+        val structuralSaves = repository.saves
+        assertTrue(structuralSaves > 0)
         advanceTimeBy(499)
         runCurrent()
-        assertEquals(0, repository.saves)
+        assertEquals(structuralSaves, repository.saves)
         advanceTimeBy(1)
         runCurrent()
-        assertEquals(1, repository.saves)
+        assertEquals(structuralSaves, repository.saves)
         assertEquals(100 to 31, repository.progress[pdf(0)])
         assertEquals(100 to 5, repository.progress[pdf(1)])
         vm.viewModelScope.cancel()

@@ -18,7 +18,18 @@ User-facing changes for each release. Full notes with download links are on the
 - Reader annotation bar redesigned. Sign is pinned beside the tool row so it is always one tap away, Undo, Redo and Done sit on the title row, colours and thickness show only for tools that use them, and the other tools show a one-line hint. "Sign this PDF" is also in the reader menu and opens the drawing pad straight away when no signature is saved.
 - Tools open the file picker as soon as you pick a tool. Backing out of the picker returns to the tool list. The "Choose PDF" page is gone.
 
+- Sign is one tap from a scan's page viewer (it opens the editor on the Sign tab) and one tap from the reader menu.
+- Files cards have a visible menu button. Review has Export in its top bar. Tool options with four choices or fewer show as chips.
+- Files remembers the grid or list choice and the sort order. Share and Duplicate ignore a second tap while they run.
+- Reader: unsaved annotations are kept as a draft and come back after the app is killed. Search is per tab, and a PDF that cannot be opened offers to be chosen again.
+- Backups record a SHA-256 for every asset and include signatures. Restore validates every asset before adding a document, reports which documents failed and why, and walks folder trees recursively.
+- Emulator smoke suite (`scripts/e2e/smoke.py`) for Back order, tool picker, Files menu, annotate bar, reader menu and password unlock.
+
 ### Fixed
+- Overwriting an external PDF keeps a verified backup and a recovery note; an interrupted save is rolled back on the next start and the edit is saved to Downloads.
+- Original shrinking writes a versioned file and switches path, size, crop and OCR key in one transaction.
+- HEIC, WebP and other photo formats import as quality 95 JPEGs; JPEG and PNG keep their bytes at any size; failed files are named.
+- Reader tabs opened from a provider with a temporary grant keep working (the file is copied into the app). Tab changes are saved at once.
 - ID cards: the merged sheet follows edits to its sides. It shows as updating while a side renders, rebuilds after a side is deleted, repairs itself when a refresh was interrupted, and a saved group split can no longer cut a card's sheet away from its sides.
 - ID cards: a crop that is not card-shaped keeps its proportions in the sheet instead of being stretched.
 - Images to PDF: photos with a rotation stored in EXIF come out upright. 

@@ -95,6 +95,8 @@ internal class LibraryViewModel(
     val selection = mutableSelection.asStateFlow()
     private val mutableListLayout = MutableStateFlow(false)
     val listLayout = mutableListLayout.asStateFlow()
+    private val mutableSharingIds = MutableStateFlow<Set<String>>(emptySet())
+    val sharingIds = mutableSharingIds.asStateFlow()
     private val pendingNotices = Channel<LibraryNotice>(Channel.UNLIMITED)
     val notices = pendingNotices.receiveAsFlow()
     private val mutations = Mutex()
@@ -160,10 +162,24 @@ internal class LibraryViewModel(
         updateFilter { if (it.tagId == id) it.copy(tagId = null) else it }
     }
 
-    fun share(id: String, launch: (List<File>, String) -> Unit) = change {
-        val document = documents.observeDocument(id).first()
-            ?.takeIf { it.document.deletedAt == null && it.pages.isNotEmpty() } ?: return@change
-        exports.get().quickShare(document, launch)
+    fun share(id: String, launch: (List<File>, String) -> Unit) {
+        if (id in mutableSharingIds.value) return
+        mutableSharingIds.update { it + id }
+        viewModelScope.launch {
+            try {
+                mutations.withLock {
+                    val document = documents.observeDocument(id).first()
+                        ?.takeIf { it.document.deletedAt == null && it.pages.isNotEmpty() } ?: return@withLock
+                    exports.get().quickShare(document, launch)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                pendingNotices.send(LibraryNotice.Error)
+            } finally {
+                mutableSharingIds.update { it - id }
+            }
+        }
     }
 
     fun toggleLayout() = mutableListLayout.update { !it }

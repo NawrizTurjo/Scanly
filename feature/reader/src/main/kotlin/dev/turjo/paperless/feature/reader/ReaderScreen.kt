@@ -90,6 +90,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -185,7 +187,9 @@ fun ReaderScreen(
     }
     val scope = rememberCoroutineScope()
     val defaultTitle = stringResource(R.string.reader_pdf)
+    var rebindTab by remember { mutableStateOf<String?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) rebindTab = null
         if (uri != null) scope.launch {
             val title = withContext(Dispatchers.IO) {
                 try {
@@ -195,7 +199,10 @@ fun ReaderScreen(
                     null
                 }
             }
-            viewModel.openExternal(uri, title?.takeIf { it.isNotBlank() } ?: defaultTitle)
+            val name = title?.takeIf { it.isNotBlank() } ?: defaultTitle
+            val target = rebindTab
+            rebindTab = null
+            if (target == null) viewModel.openExternal(uri, name) else viewModel.rebindExternal(target, uri, name)
         }
     }
     val pickPdf: () -> Unit = { picker.launch(arrayOf("application/pdf")) }
@@ -215,7 +222,9 @@ fun ReaderScreen(
     val searches = viewModel.searches
     val crops = viewModel.crops
     val drafts = viewModel.drafts
-    var searchMode by rememberSaveable { mutableStateOf(false) }
+    val searchModes = viewModel.searchModes
+    val searchMode = tab?.let { searchModes[it.tabId] } == true
+    val searchFocus = remember(tab?.tabId) { FocusRequester() }
     var showOutline by remember(tab?.tabId) { mutableStateOf(false) }
     var jump by remember(tab?.tabId, document) { mutableStateOf<PageJump?>(null) }
     var closePending by remember { mutableStateOf<String?>(null) }
@@ -269,7 +278,7 @@ fun ReaderScreen(
         searches[tab.tabId] = result
         result.current?.let { jump = PageJump(it.page, it) }
     }
-    BackHandler(enabled = searchMode && tab != null && !showOutline) { searchMode = false }
+    BackHandler(enabled = searchMode && tab != null && !showOutline) { tab?.let { searchModes[it.tabId] = false } }
     BackHandler(enabled = annotating) { tab?.let { viewModel.finishAnnotations(it.tabId) } }
     val lockedHint = stringResource(R.string.reader_locked_hint)
     val unlock: () -> Unit = {
@@ -337,6 +346,14 @@ fun ReaderScreen(
                 tab == null -> EmptyReader(state.recent, pagePadding, pickPdf, viewModel::openRecent)
                 openError != null -> Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(stringResource(openError.messageResource))
+                    if (openError != ReaderError.ENCRYPTED) {
+                        TextButton(onClick = { rebindTab = tab.tabId; pickPdf() }) {
+                            Text(stringResource(R.string.reader_choose_again))
+                        }
+                        TextButton(onClick = { viewModel.close(tab.tabId) }) {
+                            Text(stringResource(R.string.reader_error_close_tab))
+                        }
+                    }
                     if (openError == ReaderError.ENCRYPTED) {
                         TextButton(onClick = { viewModel.clearUnlockError(); unlockDialog = true }) {
                             Text(stringResource(R.string.reader_unlock))
@@ -406,12 +423,13 @@ fun ReaderScreen(
                         viewModel.finishAnnotations(tab.tabId)
                     }
                 } else if (searchMode && tab != null) {
+                    LaunchedEffect(tab.tabId) { searchFocus.requestFocus() }
                     Column {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            ReaderIcon("×", "Close search") { searchMode = false }
+                            ReaderIcon("×", "Close search") { tab?.let { searchModes[it.tabId] = false } }
                             OutlinedTextField(search.query, {
                                 searches[tab.tabId] = SearchState(it, status = if (it.isBlank()) null else SearchStatus.PENDING)
-                            }, Modifier.weight(1f), singleLine = true, placeholder = { Text(stringResource(R.string.reader_find_in_pdf)) })
+                            }, Modifier.weight(1f).focusRequester(searchFocus), singleLine = true, placeholder = { Text(stringResource(R.string.reader_find_in_pdf)) })
                             if (search.matches.isNotEmpty()) Text("${search.index + 1} / ${search.matches.size}")
                             for ((symbol, delta) in listOf("↑" to -1, "↓" to 1)) {
                                 ReaderIcon(symbol, if (delta < 0) "Previous match" else "Next match",
@@ -434,7 +452,7 @@ fun ReaderScreen(
                                 TextButton({
                                     viewModel.editAnnotations(tab.tabId) { it.copy(editing = true) }
                                 }, enabled = annotationLayer != null) { Text(stringResource(R.string.annotate_title)) }
-                                ReaderIcon("⌕", "Search") { searchMode = true }
+                                ReaderIcon("⌕", "Search") { searchModes[tab.tabId] = true }
                                 ReaderIcon("☰", "Bookmarks") { showOutline = true }
                                 ReaderMenu(
                                     tab, crop, landscape, split, tone, tonePreferences != null,
@@ -519,6 +537,7 @@ private val ReaderError.messageResource: Int
         ReaderError.OPEN -> R.string.reader_open_error
         ReaderError.SAVE -> R.string.reader_save_error
         ReaderError.RECOVERED -> R.string.reader_save_recovered
+        ReaderError.DRAFT_RESTORED -> R.string.reader_draft_restored
     }
 
 @Composable

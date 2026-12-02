@@ -24,6 +24,7 @@
     <string name="reader_page_range">Page (1–%1$d)</string>
     <string name="reader_page_label">Page %1$d</string>
     <string name="reader_go">Go</string>
+    <string name="reader_draft_restored">Restored your unsaved annotations.</string>
     <string name="reader_save_recovered">A save was interrupted. Your original PDF is back in place and your edits are in Downloads.</string>
     <string name="reader_encrypted">This PDF is password-protected. Unlock it to read it here.</string>
     <string name="reader_open_error">Can\'t open this PDF</string>
@@ -76,4 +77,6 @@
     <string name="reader_wrong_password">Wrong password.</string>
     <string name="reader_show">Show</string>
     <string name="reader_hide">Hide</string>
+    <string name="reader_choose_again">Choose the PDF again</string>
+    <string name="reader_error_close_tab">Close tab</string>
 </resources>

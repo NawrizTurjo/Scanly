@@ -79,3 +79,6 @@ test-data/
 
 ## 4. Release regression checklist (Phase 8)
 One pass through every PRD acceptance row on the phone, including printing one real PT-12 duplex job and checking the page order on paper. The result is recorded in `docs/planning/tracker.md`.
+
+## 5. Emulator smoke suite
+`python scripts/e2e/smoke.py [--apk <debug apk>] [scenario ...]` drives an installed debug build on one running emulator through the flows that broke most often: Back order from Settings and Home, a tool opening the file picker directly, a visible menu on Files cards, the annotate bar showing Sign, the reader menu entry for signing, and unlocking a password-protected PDF. It clears app data first, pushes the fixtures from `test-data/pdf` to `/sdcard/Download/pdftest` when missing, and saves a screenshot to `work/e2e-failures/` for each failure. It needs no dependencies beyond Python and adb. Real-camera, real-provider and real-patch-install checks still need a phone.

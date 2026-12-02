@@ -41,6 +41,20 @@ unless a finding below names them. Two defects came out of it:
 | Signature is hard to reach, and so are the other annotations. The annotate menu looks bad | The tool chips scrolled sideways inside a card, with Signature last and off screen; a second tonal card stacked on the glass bar; colours and thickness showed for tools that do not use them | Annotation bar rebuilt (title row with Undo, Redo, Done; Sign pinned; hint line). "Sign this PDF" added to the reader menu. Emulator-verified for both routes. Needs the owner to judge the look on the phone |
 | Choosing a tool opens a page whose only content is a Choose PDF button | The picker was behind a button | The picker opens with the tool. Cancel returns to the tool list. Emulator-verified for Compress, cancel and pick |
 
+## Nightly 3 additions
+
+| Area | Check | Result |
+|---|---|---|
+| External PDF overwrite | Unit (Robolectric, file-backed provider) | Normal overwrite leaves no recovery files; a provider that truncates and then dies is recovered by a new service instance (original bytes back); an unreadable edit leaves the target untouched. Not run against a real provider |
+| Original shrinking | Unit | Active file is the new version, the old file is gone after the commit. Process death between steps is not simulated; the order (new file, one transaction, then delete) is what makes it safe |
+| Restore validation | Unit | Zero-byte original, flipped byte with the same size, failed document leaves existing rows alone, intact retry restores, signature placements and signature images round trip |
+| Annotation drafts | Unit, emulator | Stored and reloaded exactly, damaged draft dropped. On the emulator: two pen strokes, app force-stopped, reopened: strokes back with the "Restored your unsaved annotations" message |
+| Image ingest | Instrumented (emulator decoders) | JPEG and PNG keep their bytes, large JPEG untouched, EXIF-rotated JPEG not rotated twice, lossless and lossy WebP become JPEGs, a 7000 px WebP is capped, corrupt and empty files fail. HEIC not tested (no encoder on the emulator) |
+| Annotate bar, Sign routes | Emulator | Sign visible without scrolling; opens the pad or picker; reader menu entry; page viewer Sign opens the editor on the Sign tab |
+| Tools picker | Emulator | Opens with the tool; back returns to Home when the tool started there |
+| Smoke suite | Emulator, `scripts/e2e/smoke.py` | Six scenarios pass |
+| Share and Duplicate guards, Settings IME padding, Review Export button, Files layout memory | Compile and unit gate only | Not exercised by hand |
+
 ## Not tested at all in this cycle
 
 Real camera behaviour, auto-capture timing, flash, book and whiteboard modes, batch scanning on a phone; image import of HEIC, WebP and

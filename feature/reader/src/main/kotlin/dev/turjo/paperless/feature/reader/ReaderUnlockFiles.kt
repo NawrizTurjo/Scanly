@@ -21,6 +21,7 @@ class ReaderUnlockFiles @Inject constructor(
     private val sessions = AndroidPdfSessionManager(context, { key -> Uri.fromFile(requireNotNull(files[key])) })
 
     internal suspend fun open(key: PdfKey): PdfDocumentHandle = sessions.open(key)
+    internal fun file(key: PdfKey): File? = files[key]
     internal fun release(key: PdfKey) = sessions.release(key)
 
     /** Deletes the decrypted copy once its tab closes. */

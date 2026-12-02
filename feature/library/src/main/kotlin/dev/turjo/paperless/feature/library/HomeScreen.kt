@@ -48,6 +48,7 @@ fun HomeScreen(
     val appContext = context.applicationContext
     val documents by remember(model, appContext) { model.observeRecentDocuments(appContext) }
         .collectAsStateWithLifecycle(initialValue = null)
+    val sharingIds by model.sharingIds.collectAsStateWithLifecycle()
     val unsaved by model.unsavedScan.collectAsStateWithLifecycle()
     val folders by model.folderList.collectAsStateWithLifecycle()
     val tags by model.tags.collectAsStateWithLifecycle()
@@ -175,6 +176,7 @@ fun HomeScreen(
                 items(recent, key = { "recent:${it.document.id}" }) { entry ->
                     val document = entry.document
                     DocumentCard(
+                        preparing = document.id in sharingIds,
                         document = document,
                         listLayout = true,
                         selected = false,

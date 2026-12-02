@@ -121,7 +121,7 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                 service.backup(tree, inputData.getNullableStringArray("folders")?.filterNotNull()?.toSet(), progress)
             }
             val message = if (restore) {
-                "Restored ${result.documents} documents · ${result.skipped} already present"
+                restoreSummary(result)
             } else {
                 "Backed up ${result.documents} documents to ${result.location}"
             }
@@ -177,3 +177,22 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
 private fun workerServices(context: Context): LibraryWorkerServices =
     EntryPointAccessors.fromApplication(context, LibraryWorkerServices::class.java)
 
+/** One short paragraph the Settings screen can show: what came back, what was left alone and what failed, by name. */
+internal fun restoreSummary(result: BackupResult): String {
+    val failed = result.outcomes.filter { it.status == "failed" }
+    val conflicts = result.outcomes.filter { it.status == "conflict" }
+    val older = result.outcomes.count { it.status == "skipped older" }
+    val parts = mutableListOf("Restored ${result.documents} ${if (result.documents == 1) "document" else "documents"}.")
+    val alreadyHere = result.skipped - conflicts.size
+    if (alreadyHere > 0 && older == 0) parts += "$alreadyHere already in your library."
+    if (older > 0) parts += "$older older ${if (older == 1) "copy" else "copies"} left alone because your library has a newer version."
+    if (conflicts.isNotEmpty()) {
+        parts += "Not restored because your library already has a document with the same ID: " +
+            conflicts.joinToString { it.title } + "."
+    }
+    if (failed.isNotEmpty()) {
+        parts += "Could not restore " + failed.joinToString { "${it.title} (${it.reason ?: "damaged files"})" } +
+            ". Everything else was restored. Try again from an intact copy of the backup."
+    }
+    return parts.joinToString(" ")
+}

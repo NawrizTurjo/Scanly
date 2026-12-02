@@ -80,12 +80,24 @@ fun LibraryScreen(
     val unsavedScan by model.unsavedScan.collectAsStateWithLifecycle()
     val recent by model.continueReading.collectAsStateWithLifecycle()
     val filter by model.filter.collectAsStateWithLifecycle()
+    val sharingIds by model.sharingIds.collectAsStateWithLifecycle()
     val selection by model.selection.collectAsStateWithLifecycle()
     val listLayout by model.listLayout.collectAsStateWithLifecycle()
     val folders by model.folderList.collectAsStateWithLifecycle()
     val deleted by model.deleted.collectAsStateWithLifecycle()
     val tags by model.tags.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    // The layout and sort order come back after the app restarts; nobody should have to pick them again.
+    val viewPrefs = remember(context) { context.getSharedPreferences("library-view", Context.MODE_PRIVATE) }
+    LaunchedEffect(model) {
+        if (viewPrefs.getBoolean("list", false) != model.listLayout.value) model.toggleLayout()
+        viewPrefs.getString("sort", null)
+            ?.let { saved -> LibrarySort.entries.firstOrNull { it.name == saved } }
+            ?.let { saved -> model.updateFilter { it.copy(sort = saved) } }
+    }
+    LaunchedEffect(listLayout, filter.sort) {
+        viewPrefs.edit().putBoolean("list", listLayout).putString("sort", filter.sort.name).apply()
+    }
     var manageTags by rememberSaveable { mutableStateOf(false) }
     var moveDocumentId by rememberSaveable { mutableStateOf<String?>(null) }
     var editTagsId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -363,6 +375,7 @@ fun LibraryScreen(
                         SwipeDocumentCard(enabled = !selecting, onShare = share, onDelete = delete) {
                             DocumentCard(
                                 document, listLayout, document.id in selection, selecting,
+                                preparing = document.id in sharingIds,
                                 onClick = {
                                     if (selecting) model.toggleSelection(document) else onOpenDocument(document.id)
                                 },
@@ -595,6 +608,7 @@ internal fun DocumentCard(
     onShare: () -> Unit,
     onDelete: () -> Unit,
     activityAt: Long = document.updatedAt,
+    preparing: Boolean = false,
 ) {
     val cover = remember(document.coverThumbPath) { document.coverThumbPath?.let(::File) }
     val relativeDate = DateUtils.getRelativeTimeSpanString(
@@ -656,6 +670,7 @@ internal fun DocumentCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (preparing) Text(stringResource(R.string.library_preparing), style = MaterialTheme.typography.bodySmall)
                 DocumentTagChips(document.tags)
             }
         }

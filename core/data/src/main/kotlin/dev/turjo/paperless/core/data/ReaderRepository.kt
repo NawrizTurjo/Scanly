@@ -95,19 +95,30 @@ class RoomReaderRepository internal constructor(
         val read = Intent.FLAG_GRANT_READ_URI_PERMISSION
         val persisted = persistPermission(uri, read or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) ||
             persistPermission(uri, read)
-        val key = database.withTransaction {
-            val existing = dao.externalByUri(uri.toString())
-            if (existing == null) {
-                val id = UUID.randomUUID().toString()
-                dao.insertExternal(ExternalPdfEntity(id, uri.toString(), displayName, persistedPermission = persisted))
-                PdfKey(id)
-            } else {
-                dao.updateExternal(existing.copy(
-                    displayName = displayName,
-                    persistedPermission = persisted || existing.persistedPermission,
-                ))
-                PdfKey(existing.id)
+        val existing = dao.externalByUri(uri.toString())
+        val id = existing?.id ?: UUID.randomUUID().toString()
+        if (!persisted && existing?.persistedPermission != true) {
+            val directory = File(context.filesDir, "reader/external")
+            check(directory.mkdirs() || directory.isDirectory)
+            val target = File(directory, "$id.pdf")
+            val temp = File.createTempFile("reader-", ".tmp", directory)
+            try {
+                val input = context.contentResolver.openInputStream(uri)
+                    ?: throw FileNotFoundException("Cannot read external PDF")
+                input.use { source -> temp.outputStream().use { source.copyTo(it) } }
+                Files.move(temp.toPath(), target.toPath(), REPLACE_EXISTING)
+            } finally {
+                temp.delete()
             }
+        }
+        val key = database.withTransaction {
+            if (existing == null) {
+                dao.insertExternal(ExternalPdfEntity(id, uri.toString(), displayName, persistedPermission = persisted))
+            } else {
+                dao.updateExternal(existing.copy(displayName = displayName,
+                    persistedPermission = persisted || existing.persistedPermission))
+            }
+            PdfKey(id)
         }
         enqueueIndex()
         key
@@ -131,7 +142,9 @@ class RoomReaderRepository internal constructor(
         val uri = if (documentId != null) {
             Uri.fromFile(ensureDocumentPdf(documentId))
         } else {
-            (dao.externalUri(key.value) ?: throw FileNotFoundException("Unknown external PDF ${key.value}")).toUri()
+            val row = dao.externalById(key.value) ?: throw FileNotFoundException("Unknown external PDF ${key.value}")
+            val copy = File(context.filesDir, "reader/external/${row.id}.pdf")
+            if (copy.isFile) Uri.fromFile(copy) else row.uri.toUri()
         }
         enqueueIndex()
         return uri
