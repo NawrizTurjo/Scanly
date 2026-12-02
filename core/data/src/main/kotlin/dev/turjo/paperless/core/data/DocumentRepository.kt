@@ -544,6 +544,11 @@ class RoomDocumentRepository @Inject constructor(
                 val document = requireDocument(page.documentId)
                 dao.deletePage(pageId)
                 dao.shiftAfterDelete(page.documentId, page.index)
+                // ID card sheets built from this page are out of date now: clear their hash so the
+                // next render, export or open rebuilds them from the sides that are left.
+                dao.pages(page.documentId)
+                    .filter { it.id.startsWith(ID_COMPOSITE_PREFIX) && pageId in it.toIdComposite().sourceIds }
+                    .forEach { dao.updatePage(it.copy(processedHash = null)) }
                 touch(document.copy(coverPageId = document.coverPageId?.takeUnless { it == pageId }))
             }
             files.deletePageFiles(pageId)

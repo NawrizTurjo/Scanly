@@ -288,6 +288,10 @@ internal class ReviewViewModel(
                             return@withContext
                         }
                     }
+                    if (pendingGroups == null && splitsIdCard(groups)) {
+                        message(R.string.review_id_split_error)
+                        return@withContext
+                    }
                     pendingGroups = groups
                     mutable.update { it.copy(finishPending = true) }
                     while (nextGroupToSave < groups.size) {
@@ -307,6 +311,16 @@ internal class ReviewViewModel(
             }
             sessions.finish(sessionId)
             mutable.update { it.copy(savedId = documentId, finishPending = false) }
+        }
+    }
+
+    /** True when a group boundary would put an ID card's sheet and its sides in different documents. */
+    private suspend fun splitsIdCard(groups: List<ReviewGroup>): Boolean {
+        if (groups.size < 2) return false
+        val groupOf = groups.flatMapIndexed { index, group -> (group.kept + group.dropped).map { it to index } }.toMap()
+        return state.value.pages.any { item ->
+            val sheet = documents.idComposite(item.page.id) ?: return@any false
+            (sheet.sourceIds.filterNotNull() + sheet.pageId).mapNotNull(groupOf::get).toSet().size > 1
         }
     }
 

@@ -49,6 +49,7 @@
     <string name="review_page_options">Page options</string>
     <string name="review_load_error">Could not open this scan.</string>
     <string name="review_change_error">Could not complete the action.</string>
+    <string name="review_id_split_error">An ID card keeps its sides together. Move the split before or after the whole card.</string>
     <plurals name="review_pages">
         <item quantity="one">%d page</item>
         <item quantity="other">%d pages</item>

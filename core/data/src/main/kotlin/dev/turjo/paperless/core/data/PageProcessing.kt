@@ -271,6 +271,12 @@ class QueuedPageProcessing internal constructor(
             related.addAll(composite.sourceIds.filterNotNull())
         }
         busy.first { current -> related.none(current::contains) }
+        for (id in pageIds) {
+            val sheet = documents.getPage(id)?.takeIf { it.isIdComposite } ?: continue
+            if (sheet.processedHash != sheet.paramsHash() || sheetOlderThanSides(sheet)) {
+                withContext(worker) { slots.withPermit { render(id) } }
+            }
+        }
     }
 
     override suspend fun detectQuad(pageId: String): Quad? = withContext(worker) {
@@ -332,19 +338,39 @@ class QueuedPageProcessing internal constructor(
     private fun submit(pageId: String, block: suspend () -> Unit) {
         markPending(pageId)
         scope.launch(worker) {
+            var sheets = emptyList<String>()
             try {
-                pageLocks.getOrPut(pageId) { Mutex() }.withLock { slots.withPermit { block() } }
+                pageLocks.getOrPut(pageId) { Mutex() }.withLock {
+                    slots.withPermit {
+                        // The ID card sheet built from this side is out of date until the render ends.
+                        sheets = linkedSheets(pageId)
+                        sheets.forEach(::markPending)
+                        block()
+                    }
+                }
             } catch (error: Exception) {
                 Log.e(TAG, "Processing failed for $pageId", error)
             } finally {
+                sheets.forEach(::markFinished)
                 markFinished(pageId)
             }
         }
     }
 
+    private suspend fun linkedSheets(pageId: String): List<String> = runCatching {
+        documents.getPage(pageId)?.let { documents.idCompositesFor(it) }.orEmpty().map { it.pageId }
+    }.getOrDefault(emptyList())
+
     private suspend fun render(pageId: String) {
         val page = documents.getPage(pageId) ?: return
-        if (page.isIdComposite) return
+        if (page.isIdComposite) {
+            // A sheet is stale after a side was deleted (hash cleared) or when a side was rendered
+            // after the sheet was written (interrupted or failed refresh).
+            if (page.processedHash != page.paramsHash() || sheetOlderThanSides(page)) {
+                compositeLock.withLock { documents.idComposite(pageId)?.let { recomposeIdCardLocked(it) } }
+            }
+            return
+        }
         val hash = page.paramsHash()
         val processed = files.processedFile(pageId)
         if (page.processedHash == hash && page.processedPath?.let { File(it).isFile } == true) {
@@ -363,6 +389,15 @@ class QueuedPageProcessing internal constructor(
             latest.copy(processedPath = processed.path, processedHash = hash, glareWarning = result.glareWarning),
         )
         if (latest.paramsHash() != hash) render(pageId) else refreshIdComposites(latest)
+    }
+
+    private suspend fun sheetOlderThanSides(sheet: Page): Boolean {
+        val composite = documents.idComposite(sheet.id) ?: return false
+        val written = sheet.processedPath?.let(::File)?.lastModified() ?: return true
+        val newest = composite.sourceIds.filterNotNull()
+            .mapNotNull { documents.getPage(it)?.processedPath?.let(::File)?.takeIf(File::isFile)?.lastModified() }
+            .maxOrNull() ?: return false
+        return newest > written
     }
 
     private suspend fun refreshIdComposites(page: Page) {

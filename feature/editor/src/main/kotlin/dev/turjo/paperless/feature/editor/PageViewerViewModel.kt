@@ -48,6 +48,7 @@ internal class PageViewerViewModel @AssistedInject constructor(
     }
 
     private val mutableState = MutableStateFlow(PageViewerState())
+    private val repairTried = mutableSetOf<String>()
     val state = mutableState.asStateFlow()
     val automaticText = scanText.automatic
 
@@ -69,6 +70,10 @@ internal class PageViewerViewModel @AssistedInject constructor(
                 document?.takeIf { it.document.deletedAt == null }?.pages.orEmpty()
                     .map { ViewerPage(it, it.id in busyIds) }
             }.collect { pages ->
+                // An ID card sheet whose side was deleted is rebuilt as soon as it is on screen.
+                pages.filter { it.page.isIdComposite && !it.busy && it.page.processedHash != it.page.paramsHash() }
+                    .filter { repairTried.add(it.page.id) }
+                    .forEach { processing.enqueueRender(it.page.id) }
                 mutableState.update { current ->
                     val selectedId = current.pages.getOrNull(current.selectedIndex)?.page?.id ?: startPageId
                     val index = pages.indexOfFirst { it.page.id == selectedId }

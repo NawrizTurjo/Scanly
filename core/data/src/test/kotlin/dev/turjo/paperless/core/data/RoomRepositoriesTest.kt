@@ -22,6 +22,7 @@ import java.io.File
 import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -288,6 +289,47 @@ class RoomRepositoriesTest {
         documents.deletePage(ids.last())
         assertFalse(processing.updateIdLayout(compositeId, layout.resetPlacement()))
         assertEquals(rendered.originalPath, documents.getPage(compositeId)?.originalPath)
+    }
+
+    private suspend fun idCardWithThreeSides(): Triple<List<String>, String, QueuedPageProcessing> {
+        val id = draft()
+        val sides = (0..2).map { index ->
+            val page = add(id)
+            page.copy(
+                mode = if (index == 0) PageMode.ID_FRONT else PageMode.ID_BACK,
+                processedPath = page.originalPath,
+            ).also { documents.updatePage(it) }
+        }
+        val processing = QueuedPageProcessing(documents, files, ThumbnailMaker(files), CoroutineScope(Dispatchers.Default))
+        val ids = sides.map { it.id }
+        assertTrue(processing.createIdComposite(ids))
+        return Triple(ids, idCompositeId(ids.last()), processing)
+    }
+
+    @Test
+    fun deletingASideMarksTheSheetStaleAndRenderRebuildsIt() = runBlocking {
+        val (ids, sheetId, processing) = idCardWithThreeSides()
+        val before = requireNotNull(documents.getPage(sheetId))
+        assertEquals(before.paramsHash(), before.processedHash)
+        documents.deletePage(ids[1])
+        assertNull(requireNotNull(documents.getPage(sheetId)).processedHash)
+        processing.enqueueRender(sheetId)
+        processing.awaitIdle(listOf(sheetId))
+        val rebuilt = requireNotNull(documents.getPage(sheetId))
+        assertEquals(rebuilt.paramsHash(), rebuilt.processedHash)
+        assertTrue(rebuilt.originalPath != before.originalPath)
+    }
+
+    @Test
+    fun sheetOlderThanItsSidesIsRebuiltWhenAwaitedIdle() = runBlocking {
+        val (ids, sheetId, processing) = idCardWithThreeSides()
+        val before = requireNotNull(documents.getPage(sheetId))
+        // A side was rendered after the sheet was written, as after an interrupted refresh.
+        val side = requireNotNull(documents.getPage(ids.first()))
+        assertTrue(File(requireNotNull(side.processedPath)).setLastModified(System.currentTimeMillis() + 60_000))
+        processing.awaitIdle(listOf(sheetId))
+        val after = requireNotNull(documents.getPage(sheetId))
+        assertTrue(after.originalPath != before.originalPath)
     }
 
     @Test

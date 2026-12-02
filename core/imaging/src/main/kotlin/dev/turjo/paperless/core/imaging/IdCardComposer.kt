@@ -93,7 +93,7 @@ object IdCardComposer {
     const val PAGE_HEIGHT = 3508
     private const val CARD_WIDTH = 1011
     private const val CARD_HEIGHT = 638
-    private const val CARD_ASPECT = 85.6f / 53.98f
+    internal const val CARD_ASPECT = 85.6f / 53.98f
     const val MIN_FREE_WIDTH = 0.25f
     private const val MARGIN = 118
 
@@ -210,7 +210,24 @@ object IdCardComposer {
         }
     }
 
-    fun drawCard(canvas: Canvas, card: Bitmap, bounds: CardRect, outline: Boolean) {
+    /**
+     * Largest rectangle with the card's own proportions that fits in [bounds], centred. A crop that
+     * isn't card-shaped keeps its shape instead of being stretched into a preset slot.
+     */
+    fun fitInside(bounds: CardRect, aspect: Float): CardRect {
+        val slotAspect = bounds.width.toFloat() / bounds.height
+        if (kotlin.math.abs(aspect / slotAspect - 1f) <= 0.02f) return bounds
+        return if (aspect > slotAspect) {
+            val height = (bounds.width / aspect).roundToInt().coerceIn(1, bounds.height)
+            CardRect(bounds.left, bounds.top + (bounds.height - height) / 2, bounds.width, height)
+        } else {
+            val width = (bounds.height * aspect).roundToInt().coerceIn(1, bounds.width)
+            CardRect(bounds.left + (bounds.width - width) / 2, bounds.top, width, bounds.height)
+        }
+    }
+
+    fun drawCard(canvas: Canvas, card: Bitmap, slot: CardRect, outline: Boolean) {
+        val bounds = fitInside(slot, cardAspect(card.width, card.height))
         val destination = Rect(bounds.left, bounds.top, bounds.left + bounds.width, bounds.top + bounds.height)
         val paint = Paint(Paint.FILTER_BITMAP_FLAG)
         if (card.height > card.width) {
