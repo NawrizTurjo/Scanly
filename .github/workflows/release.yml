@@ -66,6 +66,8 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - run: chmod +x gradlew
+
       - name: Unit tests
         run: ./gradlew --console=plain testDebugUnitTest
 

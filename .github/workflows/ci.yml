@@ -34,6 +34,8 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - run: chmod +x gradlew
+
       - name: Assemble, unit tests, lint
         run: ./gradlew --console=plain assembleDebug testDebugUnitTest lint
 
