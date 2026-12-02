@@ -25,7 +25,7 @@ internal class AndroidPageImageSink @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : PageImageSink {
     override suspend fun shareCopy(rendered: File, name: String): File = withContext(Dispatchers.IO) {
-        File(exportCacheDir(context), name).also { rendered.copyTo(it, overwrite = true) }
+        stagePageShare(exportCacheDir(context), rendered, name)
     }
 
     override suspend fun saveToPictures(rendered: File, name: String) {
@@ -39,3 +39,7 @@ internal abstract class PageImageSinkModule {
     @Binds
     abstract fun bind(sink: AndroidPageImageSink): PageImageSink
 }
+
+internal fun stagePageShare(cache: File, rendered: File, name: String): File =
+    File(java.nio.file.Files.createTempDirectory(cache.toPath(), "share-").toFile(), name)
+        .also { rendered.copyTo(it) }

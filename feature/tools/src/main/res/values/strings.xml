@@ -112,4 +112,7 @@
         <item quantity="other">%1$d of %2$d files</item>
     </plurals>
     <string name="tools_recent_outputs">Recent tool outputs</string>
+    <string name="tools_choose_pdfs_again">Choose PDFs again</string>
+    <string name="tools_merge_minimum">Choose at least two PDFs.</string>
+    <string name="tools_merge_pdfs">Merge PDFs</string>
 </resources>

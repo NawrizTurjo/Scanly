@@ -225,6 +225,10 @@ private fun ToolFlow(
                 }
             }
             else -> {
+                if (tool == Tool.MERGE) item {
+                    OutlinedButton(onClick = { multiple.launch(pdf) }) { Text(stringResource(R.string.tools_choose_pdfs_again)) }
+                    if (state.inputs.size < 2) Text(stringResource(R.string.tools_merge_minimum))
+                }
                 items(state.inputs.size) { index ->
                     val input = state.inputs[index]
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -296,7 +300,7 @@ private fun ToolFlow(
                                     options.remove("Password")
                                 }
                             },
-                        ) { Text(if (tool == Tool.BATCH) "Start batch" else "Run") }
+                        ) { Text(if (tool == Tool.BATCH) "Start batch" else if (tool == Tool.MERGE) stringResource(R.string.tools_merge_pdfs) else "Run") }
                         if (tool == Tool.FROM_IMAGES && onAdjustImages != null) {
                             OutlinedButton(onClick = {
                                 onAdjustImages(state.inputs.map { it.photoUri ?: Uri.fromFile(it.file) })

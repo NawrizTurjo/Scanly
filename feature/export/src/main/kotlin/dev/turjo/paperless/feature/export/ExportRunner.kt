@@ -10,6 +10,8 @@ import dev.turjo.paperless.core.data.ScanPageText
 import dev.turjo.paperless.core.ocr.RecognizedText
 import dev.turjo.paperless.core.model.DocumentWithPages
 import dev.turjo.paperless.core.model.Page
+import dev.turjo.paperless.core.model.PageFilter
+import dev.turjo.paperless.core.model.Quad
 import dev.turjo.paperless.core.model.paramsHash
 import dev.turjo.paperless.core.pdf.*
 import java.io.File
@@ -26,6 +28,8 @@ internal enum class ExportFormat(val pdf: Boolean, val imageMime: String?) {
 
     val shareMime get() = if (this == BOTH) "*/*" else imageMime ?: PDF_MIME
 }
+
+internal class PageRenderException(val pageNumber: Int) : IllegalStateException()
 
 internal const val PDF_MIME = "application/pdf"
 
@@ -158,7 +162,14 @@ class ExportRunner internal constructor(
             val pages = ids.mapIndexed { index, id ->
                 ensureActive()
                 val page = requireNotNull(documents.getPage(id))
-                val original = sourceFile(page)
+                val original = page.processedPath?.let(::File)?.takeIf {
+                    it.isFile && page.processedHash == page.paramsHash()
+                } ?: if (!searchable && page.filter == PageFilter.ORIGINAL &&
+                    (page.quad == null || page.quad == Quad.FULL) && page.rotation == 0 &&
+                    page.brightness == 0f && page.contrast == 0f && !page.shadowFix && !page.glareFix &&
+                    !page.deskew && page.inkRemoval == null && page.signatures.isEmpty()
+                ) File(page.originalPath).takeIf(File::isFile) ?: throw PageRenderException(index + 1)
+                else throw PageRenderException(index + 1)
                 var source = original
                 val words = if (searchable) {
                     onOcrProgress(index, ids.size)

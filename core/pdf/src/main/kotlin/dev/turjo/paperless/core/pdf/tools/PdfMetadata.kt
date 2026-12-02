@@ -36,6 +36,8 @@ object PdfMetadata {
                     page.metadata = null
                 }
             } else if (info != null) {
+                // Drop XMP when editing Info so viewers cannot display stale metadata.
+                document.documentCatalog.metadata = null
                 document.documentInformation.apply {
                     title = info.title
                     author = info.author

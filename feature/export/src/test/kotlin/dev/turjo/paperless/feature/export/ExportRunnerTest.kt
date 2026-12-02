@@ -71,6 +71,17 @@ class ExportRunnerTest {
     }
 
     @Test
+    fun failedRenderDoesNotExportStalePixels() = runTest {
+        processing.completeRenders = false
+        try {
+            runner().quickShare(document) { _, _ -> fail("Export must fail") }
+            fail("Expected render failure")
+        } catch (error: PageRenderException) {
+            assertEquals(1, error.pageNumber)
+        }
+    }
+
+    @Test
     fun bothSharesNormalizedA4PdfAndNumberedJpegs() = runTest {
         val ops = RecordingPipelineOps()
         runner(pipelineOps = ops).share(document, ExportOptions(format = ExportFormat.BOTH), "A/B") { files, mime ->
@@ -238,6 +249,7 @@ class ExportRunnerTest {
 
     private inner class FakeProcessing : PageProcessing {
         val calls = mutableListOf<String>()
+        var completeRenders = true
         override val busyPageIds = MutableStateFlow(emptySet<String>())
         override fun enqueueNewPage(pageId: String, filter: PageFilter) = error("Unexpected capture")
         override fun enqueueRender(pageId: String) {
@@ -245,12 +257,14 @@ class ExportRunnerTest {
         }
         override suspend fun awaitIdle(pageIds: Collection<String>) {
             calls += "idle:${pageIds.joinToString(",")}"
-            if (calls.size > 1) {
+            if (completeRenders && calls.size > 1) {
                 val page = repository.pages.getValue("one")
                 repository.pages["one"] = page.copy(
                     processedPath = processed.path,
                     processedHash = page.paramsHash(),
                 )
+                val second = repository.pages.getValue("two")
+                repository.pages["two"] = second.copy(processedPath = original.path, processedHash = second.paramsHash())
             }
         }
         override suspend fun detectQuad(pageId: String) = error("Unexpected detection")

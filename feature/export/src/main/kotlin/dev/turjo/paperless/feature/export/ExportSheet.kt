@@ -33,13 +33,15 @@ fun ExportSheet(documentId: String, onDismiss: () -> Unit) {
     }
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
-    val error = stringResource(R.string.export_error)
+    val error = state.failedPage?.let { stringResource(R.string.export_page_failed, it) }
+        ?: stringResource(R.string.export_error)
     var editedName by rememberSaveable(documentId) { mutableStateOf<String?>(null) }
     val name = editedName ?: state.document?.document?.title?.let(::sanitizeExportName).orEmpty()
     val enabled = !state.running && state.document != null
     val sheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        confirmValueChange = { it != SheetValue.Hidden || !state.running },
     )
 
     LaunchedEffect(state.failed) {
@@ -48,17 +50,10 @@ fun ExportSheet(documentId: String, onDismiss: () -> Unit) {
             model.clearError()
         }
     }
-    LaunchedEffect(state.loaded, state.document) {
-        if (state.loaded && state.document == null) {
-            model.dismiss()
-            onDismiss()
-        }
-    }
 
     ModalBottomSheet(
         onDismissRequest = {
-            model.dismiss()
-            onDismiss()
+            if (model.dismiss()) onDismiss()
         },
         sheetState = sheetState,
     ) {
@@ -67,6 +62,10 @@ fun ExportSheet(documentId: String, onDismiss: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(stringResource(R.string.export_title), style = MaterialTheme.typography.headlineSmall)
+            if (state.loaded && state.document == null) {
+                Text(stringResource(R.string.export_unavailable))
+                TextButton(onClick = { if (model.dismiss()) onDismiss() }) { Text(stringResource(R.string.export_close)) }
+            } else {
             Text(stringResource(R.string.export_format))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ExportFormat.entries.forEach { format ->
@@ -157,6 +156,7 @@ fun ExportSheet(documentId: String, onDismiss: () -> Unit) {
                         }
                     }) { Text(stringResource(R.string.export_open)) }
                 }) { Text(message) }
+            }
             }
             SnackbarHost(snackbar)
             Spacer(Modifier.height(12.dp))

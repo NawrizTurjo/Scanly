@@ -27,6 +27,7 @@ internal data class ExportState(
     val document: DocumentWithPages? = null,
     val running: Boolean = false,
     val failed: Boolean = false,
+    val failedPage: Int? = null,
     val saved: SavedExport? = null,
     val ocrProgress: Pair<Int, Int>? = null,
 )
@@ -113,7 +114,7 @@ internal class ExportViewModel @AssistedInject constructor(
         select(current.copy(pipeline = current.pipeline.copy(password = value)))
     }
 
-    fun clearError() = mutableState.update { it.copy(failed = false) }
+    fun clearError() = mutableState.update { it.copy(failed = false, failedPage = null) }
 
     fun openFailed() = mutableState.update { it.copy(failed = true) }
 
@@ -121,10 +122,11 @@ internal class ExportViewModel @AssistedInject constructor(
         operation?.cancel()
     }
 
-    fun dismiss() {
-        cancel()
+    fun dismiss(): Boolean {
+        if (mutableState.value.running) return false
         clearPassword()
         mutableState.update { it.copy(saved = null, failed = false) }
+        return true
     }
 
     fun clearPassword() {
@@ -151,8 +153,8 @@ internal class ExportViewModel @AssistedInject constructor(
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
-                mutableState.update { it.copy(failed = true) }
+            } catch (error: Exception) {
+                mutableState.update { it.copy(failed = true, failedPage = (error as? PageRenderException)?.pageNumber) }
             } finally {
                 mutableState.update { it.copy(running = false, ocrProgress = null) }
             }

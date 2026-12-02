@@ -43,6 +43,27 @@ class PdfToolsTest {
     fun initializePdfBox() = PdfBox.ensureInit(ApplicationProvider.getApplicationContext())
 
     @Test
+    fun metadataEditDropsStaleXmp() = runBlocking {
+        val input = temp.newFile("metadata-input.pdf")
+        val output = File(temp.root, "metadata-output.pdf")
+        PDDocument().use { document ->
+            document.addPage(PDPage())
+            document.documentInformation.title = "Old title"
+            document.documentInformation.author = "Old author"
+            val xmp = com.tom_roush.pdfbox.pdmodel.common.PDMetadata(document)
+            xmp.importXMPMetadata("<xmp>Old title Old author</xmp>".toByteArray())
+            document.documentCatalog.metadata = xmp
+            document.save(input)
+        }
+        PdfMetadata.write(input, DocInfo(title = "New title", author = "New author"), false, output)
+        PDDocument.load(output).use { document ->
+            assertEquals("New title", document.documentInformation.title)
+            assertEquals("New author", document.documentInformation.author)
+            assertEquals(null, document.documentCatalog.metadata)
+        }
+    }
+
+    @Test
     fun printLabelsMatchEverySourceAndSheetSide() = runBlocking {
         for (count in listOf(5, 80)) {
             val source = output("blank-$count.pdf")
