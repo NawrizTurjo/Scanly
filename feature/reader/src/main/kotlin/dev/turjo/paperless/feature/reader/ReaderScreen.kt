@@ -414,15 +414,7 @@ fun ReaderScreen(
                     .glassOverlay(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
                     .windowInsetsPadding(systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
             ) {
-                if (tab != null && annotationLayer != null && annotating) {
-                    AnnotationToolbar(
-                        annotationLayer,
-                        { viewModel.editAnnotations(tab.tabId, it) },
-                        { redo -> viewModel.stepAnnotationHistory(tab.tabId, redo) },
-                    ) {
-                        viewModel.finishAnnotations(tab.tabId)
-                    }
-                } else if (searchMode && tab != null) {
+                if (searchMode && tab != null && !annotating) {
                     LaunchedEffect(tab.tabId) { searchFocus.requestFocus() }
                     Column {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -448,7 +440,17 @@ fun ReaderScreen(
                         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                         title = { Text(stringResource(R.string.reader_title)) },
                         actions = {
-                            if (tab != null && document != null) {
+                            if (tab != null && document != null && annotating && annotationLayer != null) {
+                                TextButton({ viewModel.stepAnnotationHistory(tab.tabId, false) }, enabled = annotationLayer.undo.isNotEmpty()) {
+                                    Text(stringResource(R.string.annotate_undo))
+                                }
+                                TextButton({ viewModel.stepAnnotationHistory(tab.tabId, true) }, enabled = annotationLayer.redo.isNotEmpty()) {
+                                    Text(stringResource(R.string.annotate_redo))
+                                }
+                                Button({ viewModel.finishAnnotations(tab.tabId) }, Modifier.padding(horizontal = 8.dp)) {
+                                    Text(stringResource(R.string.annotate_done))
+                                }
+                            } else if (tab != null && document != null) {
                                 TextButton({
                                     viewModel.editAnnotations(tab.tabId) { it.copy(editing = true) }
                                 }, enabled = annotationLayer != null) { Text(stringResource(R.string.annotate_title)) }
@@ -492,6 +494,19 @@ fun ReaderScreen(
                     }
                 }
             }
+        }
+        if (annotating && tab != null && annotationLayer != null) {
+            AnnotationRail(
+                annotationLayer,
+                { viewModel.editAnnotations(tab.tabId, it) },
+                Modifier.align(Alignment.CenterEnd)
+                    .windowInsetsPadding(systemBars.only(WindowInsetsSides.End))
+                    .padding(end = 8.dp),
+            )
+            AnnotationHint(
+                annotationLayer,
+                Modifier.align(Alignment.BottomCenter).padding(bottom = bottomBarHeight + bottomInset + 16.dp),
+            )
         }
         if (chrome.locked) {
             ReaderLockIndicator(

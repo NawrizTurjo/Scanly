@@ -51,6 +51,7 @@ unless a finding below names them. Two defects came out of it:
 | Annotation drafts | Unit, emulator | Stored and reloaded exactly, damaged draft dropped. On the emulator: two pen strokes, app force-stopped, reopened: strokes back with the "Restored your unsaved annotations" message |
 | Image ingest | Instrumented (emulator decoders) | JPEG and PNG keep their bytes, large JPEG untouched, EXIF-rotated JPEG not rotated twice, lossless and lossy WebP become JPEGs, a 7000 px WebP is capped, corrupt and empty files fail. HEIC not tested (no encoder on the emulator) |
 | Annotate bar, Sign routes | Emulator | Sign visible without scrolling; opens the pad or picker; reader menu entry; page viewer Sign opens the editor on the Sign tab |
+| Annotation rail | Emulator | Rail on the right edge with eight labelled tools, colour and thickness panel for the pen, Hide folds it to a Tools handle, a stroke draws left of it, Undo becomes active, Undo Redo Done in the app bar. Glass on and a real scan not tried; the rail uses a solid surface |
 | Tools picker | Emulator | Opens with the tool; back returns to Home when the tool started there |
 | Updater, nightly 2 to nightly 3 | Emulator, published releases | The published nightly 2 offered nightly 3 as a 1.54 MB patch (full app 32.73 MB), applied it, and Android installed it (versionCode 201003). Needs "install unknown apps" granted first. Not run on a phone |
 | Smoke suite | Emulator, `scripts/e2e/smoke.py` | Six scenarios pass |

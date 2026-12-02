@@ -15,7 +15,7 @@ User-facing changes for each release. Full notes with download links are on the
 - Automatic builds: pushing a version tag builds, signs, patches and publishes a release (see docs/release/RELEASING.md).
 
 ### Changed
-- Reader annotation bar redesigned. Sign is pinned beside the tool row so it is always one tap away, Undo, Redo and Done sit on the title row, colours and thickness show only for tools that use them, and the other tools show a one-line hint. "Sign this PDF" is also in the reader menu and opens the drawing pad straight away when no signature is saved.
+- Reader annotation tools are a slim floating rail on the right edge instead of a bar across the top. It sits on a solid surface, lists Sign, Pen, Highlight, Underline, Strike, Note, Eraser and Scroll with labels, folds down to a "Tools" handle, and opens a small colour and thickness panel beside it for the tools that use them. Undo, Redo and Done are in the app bar. "Sign this PDF" is also in the reader menu and opens the drawing pad straight away when no signature is saved.
 - Tools open the file picker as soon as you pick a tool. Backing out of the picker returns to the tool list. The "Choose PDF" page is gone.
 
 - Sign is one tap from a scan's page viewer (it opens the editor on the Sign tab) and one tap from the reader menu.

@@ -49,6 +49,16 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import dev.turjo.paperless.core.model.Annotation
@@ -60,12 +70,16 @@ private val swatches = listOf(
     "Yellow" to 0xFFFFD524.toInt(), "Green" to 0xFF278D49.toInt(), "Purple" to 0xFF813EB7.toInt(),
 )
 
+/**
+ * Annotation tools as a slim rail floating at the screen edge, like the markup tools in other PDF apps. It sits on a
+ * solid surface so it stays legible over any page, takes about 60 dp of width instead of a bar across the top, and
+ * folds down to a single handle. Undo, Redo and Done live in the app bar.
+ */
 @Composable
-internal fun AnnotationToolbar(
+internal fun AnnotationRail(
     layer: AnnotationLayer,
     update: ((AnnotationLayer) -> AnnotationLayer) -> Unit,
-    stepHistory: (Boolean) -> Unit,
-    done: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     if (layer.signaturePicker != null) {
         SignaturePicker(
@@ -76,93 +90,168 @@ internal fun AnnotationToolbar(
             },
         )
     }
-    // The glass bar above already draws the background, so there is no card of its own here.
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.annotate_title),
-                Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            TextButton({ stepHistory(false) }, enabled = layer.undo.isNotEmpty()) { Text(stringResource(R.string.annotate_undo)) }
-            TextButton({ stepHistory(true) }, enabled = layer.redo.isNotEmpty()) { Text(stringResource(R.string.annotate_redo)) }
-            Button(done, Modifier.padding(start = 4.dp)) { Text(stringResource(R.string.annotate_done)) }
+    var collapsed by rememberSaveable { mutableStateOf(false) }
+    val usesInk = layer.tool.type != null && layer.tool != AnnotationTool.NOTE
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (!collapsed && usesInk) {
+            ToolOptions(layer, update)
+            Spacer(Modifier.width(8.dp))
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            // Signing stays outside the scrolling row so it is always one tap away.
-            FilterChip(
-                selected = layer.tool == AnnotationTool.SIGNATURE,
-                onClick = {
-                    update {
-                        it.copy(
-                            tool = AnnotationTool.SIGNATURE,
-                            pendingSignature = null,
-                            signaturePicker = SignaturePickerMode.DRAW_IF_EMPTY,
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 6.dp,
+            shadowElevation = 10.dp,
+        ) {
+            Column(Modifier.padding(vertical = 6.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                RailButton(
+                    label = stringResource(if (collapsed) R.string.annotate_tools else R.string.annotate_hide),
+                    selected = false,
+                    onClick = { collapsed = !collapsed },
+                ) { Text(if (collapsed) "‹" else "›", style = MaterialTheme.typography.titleLarge) }
+                if (!collapsed) {
+                    for (tool in railTools) {
+                        val selected = layer.tool == tool
+                        RailButton(label = tool.railLabel(), selected = selected, onClick = {
+                            update {
+                                it.copy(
+                                    tool = tool,
+                                    pendingSignature = null,
+                                    signaturePicker = if (tool == AnnotationTool.SIGNATURE) SignaturePickerMode.DRAW_IF_EMPTY else null,
+                                )
+                            }
+                        }) { ToolGlyph(tool) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val railTools = listOf(
+    AnnotationTool.SIGNATURE, AnnotationTool.PEN, AnnotationTool.HIGHLIGHTER, AnnotationTool.UNDERLINE,
+    AnnotationTool.STRIKE, AnnotationTool.NOTE, AnnotationTool.ERASER, AnnotationTool.MOVE,
+)
+
+@Composable
+private fun AnnotationTool.railLabel(): String = when (this) {
+    AnnotationTool.SIGNATURE -> stringResource(R.string.annotate_sign)
+    AnnotationTool.PEN -> "Pen"
+    AnnotationTool.HIGHLIGHTER -> "Highlight"
+    AnnotationTool.UNDERLINE -> "Underline"
+    AnnotationTool.STRIKE -> "Strike"
+    AnnotationTool.NOTE -> "Note"
+    AnnotationTool.ERASER -> "Eraser"
+    AnnotationTool.MOVE -> "Scroll"
+}
+
+@Composable
+private fun RailButton(label: String, selected: Boolean, onClick: () -> Unit, glyph: @Composable () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        Modifier.width(60.dp).heightIn(min = 52.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(if (selected) colors.secondaryContainer else Color.Transparent)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { this.selected = selected; contentDescription = label }
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(Modifier.height(26.dp), contentAlignment = Alignment.Center) {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.material3.LocalContentColor provides
+                    if (selected) colors.onSecondaryContainer else colors.onSurface,
+            ) { glyph() }
+        }
+        Text(
+            label, style = MaterialTheme.typography.labelSmall, maxLines = 1,
+            color = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun ToolGlyph(tool: AnnotationTool) {
+    val style = MaterialTheme.typography.titleMedium
+    when (tool) {
+        AnnotationTool.SIGNATURE -> Icon(painterResource(R.drawable.ic_annot_sign), null, Modifier.size(22.dp))
+        AnnotationTool.PEN -> Icon(painterResource(R.drawable.ic_annot_pen), null, Modifier.size(22.dp))
+        AnnotationTool.HIGHLIGHTER -> Box(Modifier.size(width = 22.dp, height = 11.dp)
+            .background(Color(0xFFFFD524), RoundedCornerShape(3.dp)))
+        AnnotationTool.UNDERLINE -> Text("U", style = style, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)
+        AnnotationTool.STRIKE -> Text("S", style = style, textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)
+        AnnotationTool.NOTE -> Text("T", style = style)
+        AnnotationTool.ERASER -> Box(Modifier.size(width = 20.dp, height = 12.dp)
+            .border(2.dp, androidx.compose.material3.LocalContentColor.current, RoundedCornerShape(3.dp)))
+        AnnotationTool.MOVE -> Text("✥", style = style)
+    }
+}
+
+/** Colour and thickness, in a small panel beside the rail, only while the chosen tool uses them. */
+@Composable
+private fun ToolOptions(layer: AnnotationLayer, update: ((AnnotationLayer) -> AnnotationLayer) -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 6.dp,
+        shadowElevation = 10.dp,
+    ) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (row in swatches.chunked(2)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((name, value) in row) {
+                        Surface(
+                            Modifier.size(36.dp)
+                                .semantics { contentDescription = name; selected = layer.color == value }
+                                .clickable(role = Role.Button) { update { it.copy(color = value) } },
+                            shape = CircleShape,
+                            color = Color(value),
+                            border = if (layer.color == value) androidx.compose.foundation.BorderStroke(
+                                3.dp, MaterialTheme.colorScheme.onSurface,
+                            ) else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            content = {},
                         )
                     }
-                },
-                label = { Text(stringResource(R.string.annotate_sign)) },
-            )
-            Spacer(Modifier.width(8.dp))
-            Row(
-                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                for (tool in AnnotationTool.entries) {
-                    if (tool == AnnotationTool.SIGNATURE) continue
-                    FilterChip(
-                        selected = layer.tool == tool,
-                        onClick = { update { it.copy(tool = tool, pendingSignature = null, signaturePicker = null) } },
-                        label = { Text(tool.label) },
-                    )
+                }
+            }
+            for ((label, width) in listOf("Thin" to 1.5f, "Medium" to 3f, "Thick" to 6f)) {
+                val chosen = layer.width == width
+                Box(
+                    Modifier.width(80.dp).heightIn(min = 36.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (chosen) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                        .clickable(role = Role.Button) { update { it.copy(width = width) } }
+                        .semantics { contentDescription = label; selected = chosen },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(Modifier.width(52.dp).height((width + 1f).dp)
+                        .background(MaterialTheme.colorScheme.onSurface, RoundedCornerShape(3.dp)))
                 }
             }
         }
-        val usesInk = layer.tool.type != null && layer.tool != AnnotationTool.NOTE
-        if (usesInk) {
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                for ((name, value) in swatches) {
-                    Surface(
-                        Modifier.size(44.dp).padding(6.dp)
-                            .semantics { contentDescription = name; selected = layer.color == value }
-                            .clickable(role = Role.Button) { update { it.copy(color = value) } },
-                        shape = CircleShape,
-                        color = Color(value),
-                        border = if (layer.color == value) androidx.compose.foundation.BorderStroke(
-                            2.dp, MaterialTheme.colorScheme.onSurface,
-                        ) else null,
-                        content = {},
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
-                for ((label, width) in listOf("Thin" to 1.5f, "Medium" to 3f, "Thick" to 6f)) {
-                    FilterChip(
-                        layer.width == width, { update { it.copy(width = width) } }, { Text(label) },
-                        modifier = Modifier.padding(horizontal = 2.dp),
-                    )
-                }
-            }
-        } else {
-            val hint = when (layer.tool) {
-                AnnotationTool.SIGNATURE ->
-                    if (layer.pendingSignature == null) R.string.signature_edit_hint else R.string.signature_place_hint
-                AnnotationTool.ERASER -> R.string.annotate_hint_eraser
-                AnnotationTool.NOTE -> R.string.annotate_hint_note
-                else -> R.string.annotate_hint_move
-            }
-            Text(
-                stringResource(hint),
-                Modifier.padding(vertical = 8.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+    }
+}
+
+/** A short instruction for tools that have no options, shown as a small pill above the bottom bar. */
+@Composable
+internal fun AnnotationHint(layer: AnnotationLayer, modifier: Modifier = Modifier) {
+    val hint = when (layer.tool) {
+        AnnotationTool.SIGNATURE ->
+            if (layer.pendingSignature == null) R.string.signature_edit_hint else R.string.signature_place_hint
+        AnnotationTool.ERASER -> R.string.annotate_hint_eraser
+        AnnotationTool.NOTE -> R.string.annotate_hint_note
+        AnnotationTool.MOVE -> R.string.annotate_hint_move
+        else -> return
+    }
+    Surface(
+        modifier,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.inverseSurface,
+        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+        shadowElevation = 6.dp,
+    ) {
+        Text(stringResource(hint), Modifier.padding(horizontal = 16.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyMedium)
     }
 }
 

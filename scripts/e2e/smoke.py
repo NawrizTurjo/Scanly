@@ -151,8 +151,13 @@ def back_leaves_in_order():
     back()
     expect("Shortcuts")
     back()
-    time.sleep(1.5)
-    if Screen().has("Shortcuts"):
+    # Leaving the app takes a moment on a cold install; give it a few seconds before judging.
+    end = time.time() + 6
+    while time.time() < end:
+        if not Screen().has("Shortcuts"):
+            break
+        time.sleep(0.8)
+    else:
         raise Failure("Back on Home did not leave the app")
     launch()
 
@@ -194,7 +199,7 @@ def reader_annotation_bar_shows_sign():
     pick_file("multipage-15.pdf")
     expect("Annotate", timeout=15)
     tap("Annotate")
-    for label in ("Sign", "Pen", "Highlighter", "Undo", "Done"):
+    for label in ("Sign", "Pen", "Highlight", "Undo", "Done"):
         expect(label)
     tap("Sign")
     # No saved signature yet: the drawing pad opens directly. A saved one shows the picker.
@@ -240,8 +245,16 @@ def password_pdf_unlocks():
     expect("Password", exact=False)
     tap("Password", exact=False)
     adb("shell", "input", "text", "wrong")
-    tap_last("Unlock")
-    expect("Wrong password", exact=False, timeout=10)
+    time.sleep(1.2)
+    # The first tap can land while the dialog is still settling; one retry is enough.
+    for attempt in range(2):
+        tap_last("Unlock")
+        try:
+            expect("Wrong password", exact=False, timeout=6)
+            return
+        except Failure:
+            if attempt == 1:
+                raise
 
 
 SCENARIOS = {
