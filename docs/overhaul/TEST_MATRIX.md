@@ -22,8 +22,9 @@ A row says only what was done; nothing here is claimed for a real camera or real
 | PDF metadata and XMP | Unit | Info edit drops the stale XMP packet |
 | Single-page share isolation | Unit | Two shares with the same name keep their own bytes |
 | Auto-capture after a short outline loss | Unit (state machine) | A nearly identical next sheet is captured; a sheet that stays in view is captured once. Needs phone |
-| Updater: patch result validation | Compile; existing tests | No fake for the install path. Pipeline output checked in the dry run below |
-| Release pipeline | GitHub Actions dry run (workflow_dispatch) | Built and signed with the owner's key (certificate matches the published releases), version and signature checks passed, 3 patches of 1.3 to 1.5 MB built and verified by round trip, nothing published |
+| Updater end to end | Emulator, against the published releases | The published 2.0.0 offered 2.1.0-nightly.1 with a 1.47 MB patch (full app 32.68 MB), applied it, passed the archive check, and Android installed it over 2.0.0 (versionCode 201001). The arm64 build ran under the x86_64 emulator's translation. Not run on a phone |
+| Release pipeline, real run | Tag v2.1.0-nightly.1 | Built, signed, patched (3 patches, 1.5 MB each), waited for CI, uploaded as a draft, asset names and sizes checked, then published as a pre-release; 2.0.0 stayed Latest |
+| Release pipeline, dry runs | GitHub Actions dry run (workflow_dispatch), twice | Built and signed with the owner's key (certificate matches the published releases), version and signature checks passed, 3 patches of 1.3 to 1.5 MB built and verified by round trip, nothing published |
 | Imaging parity (scan output identical) | Instrumented suite on the emulator after the deskew change | Passed |
 | Scan speed baseline (12 MP page, x86_64 emulator) | ScanSpeedTest | Full detection 1.8 to 2.1 s; refine from a live hint 0.12 s; render 0.45 to 0.85 s |
 | Unit gate | `./gradlew assembleDebug testDebugUnitTest lint` locally and in CI | Green |

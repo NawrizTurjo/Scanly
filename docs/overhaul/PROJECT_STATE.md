@@ -17,7 +17,7 @@ Baseline: v2.0.0. Updated 2026-12-02. Labels as in the [README](README.md).
 | Press feedback on cards and shortcut tiles | implemented, compile-only |
 | Deskew no longer clones the page when it skips | implemented, imaging parity suite passes |
 | Repository restructure, licence, community files, version single source | implemented |
-| CI (build, tests, lint, network guard) and release pipeline (sign, patch, draft or pre-release) | implemented; CI green; release workflow dry-run twice on GitHub Actions (see TEST_MATRIX) |
+| CI (build, tests, lint, network guard) and release pipeline (sign, patch, draft or pre-release) | implemented; CI green; release workflow dry-run twice and run for real on GitHub Actions (see TEST_MATRIX) |
 
 ## Known gaps, in the order I would take them
 
@@ -29,6 +29,6 @@ Baseline: v2.0.0. Updated 2026-12-02. Labels as in the [README](README.md).
 6. **Release:** signing credentials are repository secrets, not a protected environment; the open Dependabot pull request bumps actions that are now SHA-pinned and should be closed.
 7. **Look:** no new visual identity or motif. See DECISIONS 13.
 
-## Next release
+## Released
 
-`v2.1.0-nightly.1`, cut with `scripts/release/new-release.sh`. See [RELEASING](../release/RELEASING.md).
+[`v2.1.0-nightly.1`](https://github.com/NawrizTurjo/Scanly/releases/tag/v2.1.0-nightly.1) (pre-release, 2026-12-02), cut with `scripts/release/new-release.sh`. The in-app update from 2.0.0 was run end to end on the emulator. See [RELEASING](../release/RELEASING.md). Do not cut a second nightly until the phone test of this one brings findings.
